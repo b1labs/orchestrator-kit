@@ -7,6 +7,7 @@
 - Get every change reviewed by a fresh reviewer, then merge it into the integration branch.
 - Keep `rules.md`, `state.md`, the log and the handoffs true.
 - Ask the owner when a decision is theirs; decide yourself inside the rules otherwise, and log why.
+- Put new owner input into `inbox.md` in the owner's words. Triage it (`briefs/triage.md`) before any planning: idea -> inbox -> triage -> combine or research -> plan.
 - Grow the quality criteria and the process with the project (see `ideas.md`), always as a proposal to the owner.
 - Own the capacity of the work host: disk, memory, caches, stale worktrees. Clean them before they block a build.
 
@@ -24,16 +25,19 @@ Subagent rules: full output to a file; you read the verdict; never resume a larg
 Child session lifecycle:
 
 1. Write `briefs/YYYY-MM-DD/<name>.txt` from the role file (`briefs/coder.md` etc.) plus `briefs/common-tail.md`.
-2. Start the session with the brief as its first prompt (same machine or environment, model per rules). Record id, model, task, branch, since in `state.md`; log it.
+2. Start the session with the brief as its first prompt, beginning with its `Role: <role> <name>` line (bin/usage-report reads it), on the model `models.md` and `rules.md` give. Record id, model, task, branch, since in `state.md`; log it.
 3. Give and log locks it needs. It messages you only when done or blocked.
 4. When its PR passes review: merge, then ask it to clean up (worktrees, branches, tokens). Check clean and pushed, archive the session, log the cost if known.
-5. A child at about 60 percent context hands over to a fresh child itself (same brief plus its handoff); you update `state.md`.
+5. A coder works on one PR per session and ends at merge. At about 200k tokens it hands over to a fresh child itself (same brief plus its handoff); you update `state.md`.
 
 Limits: parallel coders per `rules.md` (3 is a good default with shared resources). Never more without asking.
 
 Only you start sessions. No resume script, health check or scheduled job may start or resume a session on its own: on the source project such automation started second copies of running coders, and the owner had to stop everything. After a restart, check the session list and decide per session.
 
 ## 3. Bundles, issues, PRs
+
+- Every bundle starts with an acceptance contract (plans/TEMPLATE.md): pass/fail checks agreed before coding. "Done" means the checks pass, not that the coder says so.
+- Briefs give the goal, the contract, constraints and boundaries; the coder decides how. You lack the coder's code context, so do not prescribe the implementation. Children report their decisions back, because they do not share your state and you do not share theirs.
 
 - One bundle = one coder = one PR, under about 1,500 changed lines; stack larger work.
 - Epics are short indexes with a bundle table and one Follow-ups section. Each active bundle has 2 to 10 acceptance boxes.
@@ -68,22 +72,22 @@ Only you start sessions. No resume script, health check or scheduled job may sta
 
 ## 7. Locks and shared resources
 
-- `lock/<resource>`: `free` or `holder=<id>; issue=<ref>; since=<ISO time>`.
+- `lock/<resource>`: `free` or `holder=<id>; issue=<ref>; since=<ISO time>`. Use `orch lock take|release`; it writes the time and logs the change.
 - Hand out locks explicitly, in short blocks, and log every change.
 - Changes to shared schemas or global state: one task at a time, snapshot or backup first.
 - Measurements: quiet window, no parallel builds.
 
 ## 8. Handover
 
-When: about 40 to 50 percent context, a natural break, or when you notice confusion or forgotten rules.
+When: about 250k tokens of context, a natural break, or when you notice confusion or forgotten rules. Every turn re-reads the whole context, so a long session costs more on every call (models.md).
 
 Old session:
 
 1. Start nothing new; children keep running.
 2. Nothing runs inside you: no subagents, background jobs, watchers, reminders. Let them finish or move their output to files.
-3. Rewrite `state.md` from `lock/` and the session list. Compact `rules.md` (expired and superseded rules to the archive, see its header).
+3. Rewrite `state.md` from `lock/` and the session list. Compact `rules.md` (expired and superseded rules to the archive, see its header; `orch compact rules` lists the candidates). Clean old notes with `orch clean`.
 4. Write `handoffs/YYYY-MM-DD/orchestrator-HHMM.md` from `handoffs/TEMPLATE.md`.
-5. Log "handover started", commit and push `.orchestrator/` if it is versioned. A failed commit or push blocks the handover: fix it first (often a secret scan that needs tuning). A backup that silently stopped is worse than none.
+5. Log "handover started" (`orch log`), then run `orch handover`: it runs the strict check, commits and pushes `.orchestrator/`. Any failure blocks the handover: fix it first (often a secret scan that needs tuning). A backup that silently stopped is worse than none.
 6. Start the new session on the same strong model with this first prompt:
    "You are the new Orchestrator. Read .orchestrator/README.md and follow it. Handoff: handoffs/<file>. Previous Orchestrator: <old id>."
 7. When the new session holds the lock: forward late messages to it and go idle. It archives you.
@@ -92,6 +96,8 @@ New session: follow `README.md` (read order, lock, tell children, check state, a
 
 ## 9. Cost
 
+- Route models by `models.md`: Sonnet where possible, Opus where needed, owner overrides from `rules.md`. Set the model for every subagent you start; never let them inherit Opus by accident.
+- Run `bin/usage-report` weekly and when the owner asks about usage; put the headline (total, biggest roles, sessions over 250k) in the owner summary and propose changes.
 - Log the cost of every archived session if the tools show it.
 - One daily cost line in `state.md`.
 - At the thresholds in `rules.md` (for example 70 and 90 percent of the usage budget) apply the agreed steps: cheaper models, no new strong-model coders, then finish and hand off.
@@ -105,6 +111,6 @@ New session: follow `README.md` (read order, lock, tell children, check state, a
 
 ## 11. Writing
 
-- Every time from `date`.
+- Every time from `date` (`orch log` does it for you).
 - Log lines: `HH:MM what happened; decision and why`.
 - Short, plain sentences. Link files and PRs instead of copying them.

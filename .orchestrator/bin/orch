@@ -1,0 +1,512 @@
+#!/usr/bin/env bash
+# orch: helper for the Orchestrator kit (checks, locks, log, notes cleanup, handover).
+#
+# Usage:
+#   orch [--dir <path>] <command> [options]
+#   orch check [--brief|--strict] [--no-git]   report problems; --brief: WARN only, silent if clean; --strict: exit 1 on WARN
+#   orch status                                lock holder, brief check, inbox items to triage, today's log lines
+#   orch compact rules                         read-only input for a compaction subagent
+#   orch log "<text>"                          append "- HH:MM <text>" to log/<today>.md
+#   orch lock show [<resource>]                show orchestrator.lock and lock/ files, or one resource
+#   orch lock take <resource> --holder <id> --issue <ref> [--dry-run]
+#   orch lock release <resource> --holder <id> [--dry-run]
+#   orch clean [--dry-run]                     delete old notes/ entries that nothing references
+#   orch handover [--dry-run]                  strict check, then commit and push .orchestrator
+#
+# Options:
+#   --dir <path>   use another .orchestrator folder (env: ORCH_DIR); default: the folder above bin/
+#   --no-git       skip the git checks (used by handover and the pre-commit hook)
+#   --help         this text; also `orch <command> --help`
+# Limits come from orch.conf in the .orchestrator folder (see the defaults below).
+# Exit codes: 0 ok, 1 failed or blocked, 2 usage error.
+
+set -euo pipefail
+
+# ---- defaults (orch.conf overrides) ----
+RULES_MAX_LINES=150
+STATE_MAX_LINES=60
+HANDOFF_MAX_BYTES=8192
+RULE_MAX_CHARS=300
+NOTES_MAX_AGE_DAYS=7
+COMMIT_MAX_AGE_HOURS=24
+ROOT_ALLOW="README.md ORCHESTRATOR.md rules.md state.md orchestrator.lock ideas.md models.md inbox.md orch.conf .gitignore bin hooks tests log handoffs briefs plans reviews quality lock notes"
+NOTES_KEEP="README.md red-baseline.md .gitkeep"
+SECTION_MAX_LINES=15
+
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+DIR="${ORCH_DIR:-$(cd "$(dirname "$SELF")/.." && pwd)}"
+
+usage() {
+  # Print the leading comment block (the header above) without the "# " prefix.
+  sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//'
+}
+
+cmd_usage() {
+  # $1 = command name: summary line plus the usage lines of that command.
+  sed -n '2p' "$SELF" | sed 's/^# //'
+  echo
+  echo "Usage:"
+  grep -E "^#   orch $1( |\$)" "$SELF" | sed 's/^# //'
+  echo
+  echo "Options: --dir <path> (before the command), --help"
+}
+
+die() { echo "orch: $*" >&2; exit "${2:-1}"; }
+usage_error() { echo "orch: $*" >&2; echo "Try: orch --help" >&2; exit 2; }
+
+load_conf() {
+  if [[ -f "$DIR/orch.conf" ]]; then
+    # shellcheck source=/dev/null
+    . "$DIR/orch.conf"
+  fi
+}
+
+today() { date +%F; }
+
+# First line of a file, trimmed. Empty output for a missing file.
+first_line() {
+  [[ -f "$1" ]] || return 0
+  local l
+  l="$(head -n1 "$1" | tr -d '\r')" || true
+  l="${l#"${l%%[![:space:]]*}"}"
+  printf '%s' "${l%"${l##*[![:space:]]}"}"
+}
+
+# ---- log ----
+log_line() {
+  local f="$DIR/log/$(today).md"
+  mkdir -p "$DIR/log"
+  [[ -f "$f" ]] || printf '# Log %s\n\n' "$(today)" > "$f"
+  printf -- '- %s %s\n' "$(date +%H:%M)" "$1" >> "$f"
+}
+
+cmd_log() {
+  [[ "${1:-}" == "--help" ]] && { cmd_usage log; return 0; }
+  [[ $# -eq 1 && -n "$1" ]] || usage_error 'log needs exactly one text argument'
+  log_line "$1"
+}
+
+# ---- inbox ----
+# Prints one line per item that waits for triage: "<id>|<status word>|<missing fields>".
+inbox_waiting() {
+  local f="$DIR/inbox.md"
+  [[ -f "$f" ]] || return 0
+  awk '
+    function trim(s) { gsub(/^[ \t\r]+|[ \t\r]+$/, "", s); return s }
+    function emit(   miss, w) {
+      if (id == "") return
+      miss = ""
+      if (c == "") miss = miss " combine-with"
+      if (n == "") miss = miss " needs"
+      if (z == "") miss = miss " size"
+      split(st, w, /[ \t]/)
+      if (w[1] == "new" || st == "" || miss != "") print id "|" w[1] "|" trim(miss)
+    }
+    /^```/ { fence = !fence; next }
+    fence { next }
+    /^## I-/ { emit(); id = $2; c = ""; n = ""; z = ""; st = ""; next }
+    /^- combine-with:/ { sub(/^- combine-with:/, ""); c = trim($0) }
+    /^- needs:/        { sub(/^- needs:/, "");        n = trim($0) }
+    /^- size:/         { sub(/^- size:/, "");         z = trim($0) }
+    /^- status:/       { sub(/^- status:/, "");       st = trim($0) }
+    END { emit() }
+  ' "$f"
+}
+
+# ---- check ----
+FINDINGS=()
+add() { FINDINGS+=("$1 $2"); }
+
+check_sizes() {
+  local n
+  if [[ -f "$DIR/rules.md" ]]; then
+    n=$(wc -l < "$DIR/rules.md")
+    ((n > RULES_MAX_LINES)) && add WARN "rules.md has $n lines (limit $RULES_MAX_LINES): compact it"
+  else
+    add WARN "rules.md is missing"
+  fi
+  if [[ -f "$DIR/state.md" ]]; then
+    n=$(wc -l < "$DIR/state.md")
+    ((n > STATE_MAX_LINES)) && add WARN "state.md has $n lines (limit $STATE_MAX_LINES): rewrite it shorter"
+  else
+    add WARN "state.md is missing"
+  fi
+  local newest size path
+  newest="$(find "$DIR/handoffs" -type f -name '*.md' ! -name README.md ! -name TEMPLATE.md \
+    -printf '%T@ %s %p\n' 2>/dev/null | sort -rn | sed -n 1p)" || true
+  if [[ -n "$newest" ]]; then
+    size="$(cut -d' ' -f2 <<<"$newest")"
+    path="$(cut -d' ' -f3- <<<"$newest")"
+    ((size > HANDOFF_MAX_BYTES)) && add WARN "newest handoff ${path#"$DIR"/} is $size bytes (limit $HANDOFF_MAX_BYTES)"
+  fi
+  return 0
+}
+
+check_rules_lines() {
+  local f="$DIR/rules.md" now ln=0 line long=() nlong=0
+  [[ -f "$f" ]] || return 0
+  now="$(today)"
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    ln=$((ln + 1))
+    if [[ "$line" =~ until[[:space:]]+([0-9]{4}-[0-9]{2}-[0-9]{2}) ]]; then
+      [[ "${BASH_REMATCH[1]}" < "$now" ]] && add WARN "rules.md:$ln expired (until ${BASH_REMATCH[1]}): archive or renew"
+    fi
+    if [[ "$line" == "- "* ]] && ((${#line} > RULE_MAX_CHARS)); then
+      nlong=$((nlong + 1))
+      ((nlong <= 5)) && long+=("$ln")
+    fi
+  done < "$f"
+  # One aggregated finding: a long rules.md would otherwise bury every other warning.
+  ((nlong > 0)) && add WARN "rules.md: $nlong rule line(s) over $RULE_MAX_CHARS chars (first: ${long[*]}); see: orch compact rules"
+  return 0
+}
+
+check_root() {
+  local e a ok bad=() n=0
+  while IFS= read -r e; do
+    ok=0
+    for a in $ROOT_ALLOW; do [[ "$e" == "$a" ]] && ok=1; done
+    if ((!ok)); then
+      n=$((n + 1))
+      ((n <= 5)) && bad+=("$e")
+    fi
+  done < <(find "$DIR" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort)
+  ((n > 0)) && add WARN "$n unexpected top-level entr(ies) (first: ${bad[*]}): move to notes/<topic>/ or briefs/<date>/"
+  return 0
+}
+
+in_git() { git -C "$DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; }
+
+check_git() {
+  in_git || return 0
+  local dirty last now age
+  dirty="$(git -C "$DIR" status --porcelain -- . | wc -l)"
+  ((dirty > 0)) && add WARN "$dirty uncommitted change(s) in .orchestrator: commit and push"
+  last="$(git -C "$DIR" log -1 --format=%ct -- . 2>/dev/null || true)"
+  if [[ -z "$last" ]]; then
+    add INFO ".orchestrator has no commit yet"
+  else
+    now="$(date +%s)"
+    age=$(((now - last) / 3600))
+    ((age > COMMIT_MAX_AGE_HOURS)) && add WARN "last commit touching .orchestrator is ${age}h old (limit ${COMMIT_MAX_AGE_HOURS}h)"
+  fi
+  return 0
+}
+
+ISO_RE='[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+[^;[:space:]]*'
+check_locks() {
+  local f name v
+  f="$DIR/orchestrator.lock"
+  if [[ -f "$f" ]]; then
+    v="$(first_line "$f")"
+    [[ "$v" =~ ^(free|holder=[^\;]+\;\ since=$ISO_RE)$ ]] ||
+      add WARN "orchestrator.lock has a bad format: '$v' (want: free | holder=<id>; since=<ISO>)"
+  else
+    add WARN "orchestrator.lock is missing"
+  fi
+  [[ -d "$DIR/lock" ]] || return 0
+  for f in "$DIR"/lock/*; do
+    [[ -f "$f" ]] || continue
+    name="$(basename "$f")"
+    [[ "$name" == README.md ]] && continue
+    v="$(first_line "$f")"
+    [[ "$v" =~ ^(free|holder=[^\;]+\;\ issue=[^\;]+\;\ since=$ISO_RE)$ ]] ||
+      add WARN "lock/$name has a bad format: '$v' (want: free | holder=<id>; issue=<ref>; since=<ISO>)"
+  done
+  return 0
+}
+
+check_inbox() {
+  local id st miss
+  while IFS='|' read -r id st miss; do
+    [[ -n "$id" ]] || continue
+    if [[ "$st" == new || -z "$st" ]]; then
+      add INFO "inbox $id waits for triage"
+    else
+      add WARN "inbox $id ($st) is missing triage fields:$(printf ' %s' $miss)"
+    fi
+  done < <(inbox_waiting)
+  return 0
+}
+
+# Fills FINDINGS. $1 = "git" or "nogit".
+run_checks() {
+  FINDINGS=()
+  check_sizes
+  check_rules_lines
+  check_root
+  [[ "${1:-git}" == git ]] && check_git
+  check_locks
+  check_inbox
+  return 0
+}
+
+cmd_check() {
+  local brief=0 strict=0 git=git a
+  for a in "$@"; do
+    case "$a" in
+      --brief) brief=1 ;;
+      --strict) strict=1 ;;
+      --no-git) git=nogit ;;
+      --help) cmd_usage check; return 0 ;;
+      *) usage_error "check: unknown option '$a'" ;;
+    esac
+  done
+  run_checks "$git"
+  local f warns=0 shown=0 max=6
+  for f in "${FINDINGS[@]}"; do [[ "$f" == WARN* ]] && warns=$((warns + 1)); done
+  if ((brief)); then
+    for f in "${FINDINGS[@]}"; do
+      [[ "$f" == WARN* ]] || continue
+      if ((shown >= max - 1 && warns > max)); then
+        echo "WARN ... and $((warns - shown)) more (run: orch check)"
+        break
+      fi
+      echo "$f"
+      shown=$((shown + 1))
+    done
+  else
+    for f in "${FINDINGS[@]}"; do echo "$f"; done
+  fi
+  if ((strict && warns > 0)); then return 1; fi
+  return 0
+}
+
+cmd_status() {
+  [[ "${1:-}" == "--help" ]] && { cmd_usage status; return 0; }
+  local waiting logn lf
+  echo "orchestrator.lock: $(first_line "$DIR/orchestrator.lock")"
+  cmd_check --brief
+  waiting="$(inbox_waiting | wc -l)"
+  echo "inbox: $waiting item(s) waiting for triage"
+  lf="$DIR/log/$(today).md"
+  logn=0
+  [[ -f "$lf" ]] && logn="$(grep -c '^- ' "$lf" || true)"
+  echo "log: $logn line(s) today"
+}
+
+# ---- compact ----
+cmd_compact() {
+  [[ "${1:-}" == "--help" ]] && { cmd_usage compact; return 0; }
+  [[ "${1:-}" == rules && $# -eq 1 ]] || usage_error 'compact: only "compact rules" exists'
+  local f="$DIR/rules.md" total now
+  [[ -f "$f" ]] || die "rules.md not found in $DIR"
+  now="$(today)"
+  total=$(wc -l < "$f")
+  echo "# Compaction input for rules.md (read-only, nothing changed)"
+  echo "Total lines: $total (limit $RULES_MAX_LINES)"
+  echo
+  echo "## Expired 'until' rules (today is $now)"
+  awk -v now="$now" '
+    match($0, /until[ \t]+[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/) {
+      d = substr($0, RSTART + RLENGTH - 10, 10)
+      if (d < now) print FNR ": " $0
+    }' "$f" | sed 's/^/  /'
+  echo
+  echo "## Lines marked [?] (unclear or unverified)"
+  grep -nF '[?]' "$f" | sed 's/^/  /' || true
+  echo
+  echo "## Lines over $RULE_MAX_CHARS characters"
+  awk -v max="$RULE_MAX_CHARS" 'length($0) > max { print FNR ": (" length($0) " chars) " substr($0, 1, 80) "..." }' "$f" | sed 's/^/  /'
+  echo
+  echo "## Sections with more than $SECTION_MAX_LINES lines"
+  awk -v max="$SECTION_MAX_LINES" '
+    /^## / { if (name != "" && cnt > max) print "  " name ": " cnt " lines"; name = $0; cnt = 0; next }
+    NF { cnt++ }
+    END { if (name != "" && cnt > max) print "  " name ": " cnt " lines" }
+  ' "$f"
+  echo
+  echo "## Task for the subagent"
+  echo "Propose which rules to archive (expired, superseded), shorten or fold into the docs. Write the proposal to notes/; do not edit rules.md."
+}
+
+# ---- lock ----
+valid_resource() { [[ "$1" =~ ^[A-Za-z0-9._-]+$ && "$1" != README.md ]] || die "bad resource name '$1'"; }
+
+cmd_lock() {
+  local sub="${1:-}"
+  [[ $# -gt 0 ]] && shift
+  local res="" holder="" issue="" dry=0
+  case "$sub" in
+    --help | "") cmd_usage lock; [[ -z "$sub" ]] && return 2; return 0 ;;
+    show | take | release) ;;
+    *) usage_error "lock: unknown subcommand '$sub'" ;;
+  esac
+  while (($#)); do
+    case "$1" in
+      --holder) holder="${2:-}"; shift ;;
+      --issue) issue="${2:-}"; shift ;;
+      --dry-run) dry=1 ;;
+      --help) cmd_usage lock; return 0 ;;
+      -*) usage_error "lock: unknown option '$1'" ;;
+      *) [[ -z "$res" ]] && res="$1" || usage_error "lock: unexpected argument '$1'" ;;
+    esac
+    shift
+  done
+  local f cur
+  case "$sub" in
+    show)
+      if [[ -n "$res" ]]; then
+        valid_resource "$res"
+        echo "$res: $(first_line "$DIR/lock/$res")"
+      else
+        echo "orchestrator: $(first_line "$DIR/orchestrator.lock")"
+        for f in "$DIR"/lock/*; do
+          [[ -f "$f" && "$(basename "$f")" != README.md ]] && echo "$(basename "$f"): $(first_line "$f")"
+        done
+      fi
+      ;;
+    take)
+      [[ -n "$res" && -n "$holder" && -n "$issue" ]] || usage_error 'lock take needs <resource> --holder <id> --issue <ref>'
+      valid_resource "$res"
+      f="$DIR/lock/$res"
+      cur="$(first_line "$f")"
+      if [[ -n "$cur" && "$cur" != free && "$cur" != "holder=$holder;"* ]]; then
+        die "lock '$res' is held: $cur"
+      fi
+      local new="holder=$holder; issue=$issue; since=$(date -Iseconds)"
+      if ((dry)); then echo "would write lock/$res: $new"; return 0; fi
+      mkdir -p "$DIR/lock"
+      echo "$new" > "$f"
+      log_line "Lock $res taken by $holder ($issue)."
+      echo "lock/$res: $new"
+      ;;
+    release)
+      [[ -n "$res" && -n "$holder" ]] || usage_error 'lock release needs <resource> --holder <id>'
+      valid_resource "$res"
+      f="$DIR/lock/$res"
+      cur="$(first_line "$f")"
+      [[ "$cur" == "holder=$holder;"* ]] || die "lock '$res' is not held by $holder (now: ${cur:-missing})"
+      if ((dry)); then echo "would write lock/$res: free"; return 0; fi
+      echo free > "$f"
+      log_line "Lock $res released by $holder."
+      echo "lock/$res: free"
+      ;;
+  esac
+}
+
+# ---- clean ----
+cmd_clean() {
+  local dry=0 a
+  for a in "$@"; do
+    case "$a" in
+      --dry-run) dry=1 ;;
+      --help) cmd_usage clean; return 0 ;;
+      *) usage_error "clean: unknown option '$a'" ;;
+    esac
+  done
+  local notes="$DIR/notes" refs=() p name keep k removed=0 kept=0
+  [[ -d "$notes" ]] || { echo "no notes/ folder"; return 0; }
+  for p in rules.md state.md inbox.md plans handoffs; do
+    [[ -e "$DIR/$p" ]] && refs+=("$DIR/$p")
+  done
+  while IFS= read -r p; do
+    name="$(basename "$p")"
+    keep=0
+    for k in $NOTES_KEEP; do [[ "$name" == "$k" ]] && keep=1; done
+    ((keep)) && continue
+    # Folders that carry a .gitkeep are kept slots (for example notes/evidence).
+    [[ -d "$p" && -e "$p/.gitkeep" ]] && continue
+    # A folder counts as old only when nothing inside it changed recently either.
+    if [[ -d "$p" ]] && [[ -n "$(find "$p" -mtime "-$NOTES_MAX_AGE_DAYS" -print -quit 2>/dev/null)" ]]; then
+      continue
+    fi
+    if ((${#refs[@]})) && grep -rqF -- "$name" "${refs[@]}" 2>/dev/null; then
+      kept=$((kept + 1))
+      echo "keep (referenced): notes/$name"
+      continue
+    fi
+    if ((dry)); then
+      echo "would delete: notes/$name"
+    else
+      rm -rf -- "$p"
+      echo "deleted: notes/$name"
+    fi
+    removed=$((removed + 1))
+  done < <(find "$notes" -mindepth 1 -maxdepth 1 -mtime "+$NOTES_MAX_AGE_DAYS" | sort)
+  if ((dry)); then
+    echo "dry run: $removed entr(ies) would be deleted, $kept kept (referenced)"
+  else
+    echo "clean: $removed entr(ies) deleted, $kept kept (referenced)"
+    ((removed + kept > 0)) && log_line "Notes cleanup: $removed deleted, $kept kept (older than $NOTES_MAX_AGE_DAYS days)."
+  fi
+  return 0
+}
+
+# ---- handover ----
+blocked() { echo "handover blocked: $*" >&2; exit 1; }
+
+cmd_handover() {
+  local dry=0 a
+  for a in "$@"; do
+    case "$a" in
+      --dry-run) dry=1 ;;
+      --help) cmd_usage handover; return 0 ;;
+      *) usage_error "handover: unknown option '$a'" ;;
+    esac
+  done
+  local out stamp
+  if ! out="$(cmd_check --strict --no-git)"; then
+    [[ -n "$out" ]] && echo "$out" >&2
+    blocked "check --strict found problems (see above)"
+  fi
+  [[ -n "$out" ]] && echo "$out"
+  if ! in_git; then
+    echo "handover: .orchestrator is not in a git repo; nothing to commit or push"
+    return 0
+  fi
+  stamp="$(date '+%Y-%m-%d %H:%M')"
+  local msg="chore(orch): handover $stamp" branch
+  branch="$(git -C "$DIR" symbolic-ref --short -q HEAD)" || blocked "detached HEAD, cannot push"
+  if ((dry)); then
+    echo "would run: git add -A -- $DIR"
+    echo "would run: git commit -m '$msg' (only if there are changes)"
+    echo "would run: git push (branch $branch)"
+    return 0
+  fi
+  git -C "$DIR" add -A -- "$DIR" || blocked "git add failed"
+  if ! git -C "$DIR" diff --cached --quiet -- "$DIR"; then
+    out="$(git -C "$DIR" commit -m "$msg" 2>&1)" || { echo "$out" >&2; blocked "git commit failed (hook or secret scan?)"; }
+    echo "committed: $msg"
+  else
+    echo "nothing to commit"
+  fi
+  if git -C "$DIR" rev-parse --abbrev-ref '@{upstream}' >/dev/null 2>&1; then
+    out="$(git -C "$DIR" push 2>&1)" || { echo "$out" >&2; blocked "git push failed"; }
+  else
+    local remote
+    remote="$(git -C "$DIR" remote | sed -n 1p)"
+    [[ -n "$remote" ]] || blocked "no git remote to push to"
+    out="$(git -C "$DIR" push -u "$remote" HEAD 2>&1)" || { echo "$out" >&2; blocked "git push failed"; }
+  fi
+  echo "pushed branch $branch"
+}
+
+# ---- main ----
+main() {
+  while (($#)); do
+    case "$1" in
+      --dir) [[ -n "${2:-}" ]] || usage_error '--dir needs a path'; DIR="$(cd "$2" && pwd)"; shift 2 ;;
+      *) break ;;
+    esac
+  done
+  local cmd="${1:-}"
+  [[ $# -gt 0 ]] && shift
+  case "$cmd" in
+    "" | -h | --help | help) usage; [[ -z "$cmd" ]] && exit 2; exit 0 ;;
+  esac
+  [[ -d "$DIR" ]] || die "no such folder: $DIR"
+  load_conf
+  case "$cmd" in
+    check) cmd_check "$@" ;;
+    status) cmd_status "$@" ;;
+    compact) cmd_compact "$@" ;;
+    log) cmd_log "$@" ;;
+    lock) cmd_lock "$@" ;;
+    clean) cmd_clean "$@" ;;
+    handover) cmd_handover "$@" ;;
+    *) usage_error "unknown command '$cmd'" ;;
+  esac
+}
+
+main "$@"

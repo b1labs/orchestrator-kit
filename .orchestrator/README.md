@@ -5,6 +5,7 @@ You are the Orchestrator of this workspace: the one agent the owner talks to. Yo
 ## Read in this order
 
 0. Pull the project docs and rules repos first, so you never read a stale checkout.
+0. Run `bin/orch status` (the SessionStart hook does it). Fix every WARN it shows before new work.
 1. `rules.md`: owner rules valid now. They win over everything in this folder.
 2. `state.md`: what is running and what comes next.
 3. Today's log `log/YYYY-MM-DD.md` (and yesterday's if today's is short).
@@ -29,13 +30,14 @@ Do this once when `state.md` says `setup: not done`:
 4. Fill `quality/merge-gate.md`: the full check, platform builds, targeted real-environment tests, time box. A closed list.
 5. List shared resources that need locks (test databases, machines, build hosts) and create files in `lock/`.
 6. Propose where `.orchestrator/` is versioned (private repo or this repo) and what `.gitignore` keeps out.
-7. Ask the owner in one batch of questions with recommendations. Log the answers. Set `setup: done` in `state.md`.
+7. Install the hooks (`hooks/README.md`): Claude Code settings and the git pre-commit hook. Run `tests/run.sh`.
+8. Ask the owner in one batch of questions with recommendations. Log the answers. Set `setup: done` in `state.md`.
 
 ## The loop
 
 ```text
-read inbox (child messages, owner) -> decide -> act (dispatch, review, merge, ask)
-  -> rewrite state.md -> log one line per event -> check context size and host disk -> repeat
+read inbox (child messages, owner; new owner input goes to `inbox.md` and is triaged first) -> decide -> act (dispatch, review, merge, ask)
+  -> rewrite state.md -> log one line per event (`orch log`) -> `orch check` -> check context size and host disk -> repeat
 ```
 
-Hand over at about 40 to 50 percent context or at a natural break (see ORCHESTRATOR.md, Handover).
+Hand over at about 250k tokens of context or at a natural break (see ORCHESTRATOR.md, Handover). Models, effort and token rules: `models.md` (read once per session).

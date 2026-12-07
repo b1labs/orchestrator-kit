@@ -18,6 +18,9 @@ Propose these to the owner when the project is ready for them; never start them 
 - Onboarding page for humans: how the project and the agent setup work (keep it current).
 
 ## Process improvement
+- Harness review: when a new model arrives, and monthly, propose one part of this kit to remove or simplify, with evidence from the logs. Every part encodes an assumption about what the model cannot do; those go stale.
+- Native features: watch the agent platform's own teams, projects and workflows; propose replacing a hand-built part only when the native one is stable.
+- Evaluator: a check that uses the product like a user (browser or client tests, screenshots against the approved design) as the final judge of a bundle.
 - Quality criteria tally and proposals (quality/criteria.md, "How the criteria evolve").
 - Retro after each wave: what took longest (waiting on locks, review rounds, owner answers), one or two proposals.
 - Cost report: cost per merged capability, per role and per model; propose model changes.

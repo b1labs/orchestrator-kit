@@ -12,7 +12,9 @@ Planner: <model>, <date>. Status: draft | reviewed | accepted.
 
 ## Phases
 ### Phase 1: <name>
-- Goal and acceptance: ...
+- Goal: ...
+- Acceptance contract (agreed before coding; each line a check that can pass or fail, with the command or the manual step that proves it):
+  - [ ] A1 <behaviour> | proof: <test, command or user-level check>
 - Paths: ...
 - Test depth: light | standard | full
 - Quality focus: <criterion>: <how met>
