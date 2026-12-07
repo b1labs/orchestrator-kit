@@ -1,0 +1,22 @@
+# Handoff: Orchestrator YYYY-MM-DD HH:MM
+
+From: (old session id). To: the next Orchestrator.
+Read first: rules.md, state.md (rewritten HH:MM), today's log.
+
+## Running children and what each waits for
+- name (session id, model): task, branch/PR, current step, what it needs from you next.
+
+## Waiting on the owner
+- question, asked at, recommendation.
+
+## Decisions today and why
+- one line each (details in the log).
+
+## Lessons
+- what went wrong or right that the next session should know.
+
+## Next steps (in order)
+1. ...
+
+## Do first
+- tell children your id, archive (old id) when idle, (anything time-critical).

@@ -1,0 +1,8 @@
+# keep the coordination files in git, not the heavy or sensitive bits
+notes/evidence/
+notes/dumps/
+*.dmp
+*.zip
+*.log
+secrets/
+.env*

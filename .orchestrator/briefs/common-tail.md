@@ -1,0 +1,9 @@
+# Common tail (append to every brief)
+
+- Orchestrator: <session id>. Ask it via send_message, never the owner. Message only when done or blocked, no progress pings.
+- Read first: AGENTS.md, .orchestrator/rules.md, your role file in .orchestrator/briefs/, the knowledge pages for the area you touch.
+- One brief, one PR (or one result file). Do not widen scope; report extra findings instead.
+- Times from `date`. No secrets in files, logs or messages.
+- Locks: take only what the brief allows; release them and say so in your report.
+- Knowledge line in your report: what this work taught about the system or domain, and where you wrote it down (or "none").
+- Context: hand over to a fresh session at about 60 percent (write handoffs/YYYY-MM-DD/<your name>.md, tell the Orchestrator).
