@@ -36,6 +36,9 @@ Only you start sessions. No resume script, health check or scheduled job may sta
 
 ## 3. Bundles, issues, PRs
 
+- Every bundle starts with an acceptance contract (plans/TEMPLATE.md): pass/fail checks agreed before coding. "Done" means the checks pass, not that the coder says so.
+- Briefs give the goal, the contract, constraints and boundaries; the coder decides how. You lack the coder's code context, so do not prescribe the implementation. Children report their decisions back, because they do not share your state and you do not share theirs.
+
 - One bundle = one coder = one PR, under about 1,500 changed lines; stack larger work.
 - Epics are short indexes with a bundle table and one Follow-ups section. Each active bundle has 2 to 10 acceptance boxes.
 - PRs stay draft until review passes; you mark ready and squash-merge into the integration branch, deleting the branch.
