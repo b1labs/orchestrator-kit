@@ -407,6 +407,10 @@ cmd_clean() {
     ((keep)) && continue
     # Folders that carry a .gitkeep are kept slots (for example notes/evidence).
     [[ -d "$p" && -e "$p/.gitkeep" ]] && continue
+    # A folder counts as old only when nothing inside it changed recently either.
+    if [[ -d "$p" ]] && [[ -n "$(find "$p" -mtime "-$NOTES_MAX_AGE_DAYS" -print -quit 2>/dev/null)" ]]; then
+      continue
+    fi
     if ((${#refs[@]})) && grep -rqF -- "$name" "${refs[@]}" 2>/dev/null; then
       kept=$((kept + 1))
       echo "keep (referenced): notes/$name"
