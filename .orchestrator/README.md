@@ -40,4 +40,4 @@ read inbox (child messages, owner; new owner input goes to `inbox.md` and is tri
   -> rewrite state.md -> log one line per event (`orch log`) -> `orch check` -> check context size and host disk -> repeat
 ```
 
-Hand over at about 40 to 50 percent context or at a natural break (see ORCHESTRATOR.md, Handover).
+Hand over at about 250k tokens of context or at a natural break (see ORCHESTRATOR.md, Handover). Models, effort and token rules: `models.md` (read once per session).

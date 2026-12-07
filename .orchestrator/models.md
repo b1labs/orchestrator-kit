@@ -1,0 +1,68 @@
+# Models, effort and token budget
+
+Default policy: the cheapest model that does the job at the needed quality. Sonnet where possible, Opus where needed. Owner rules in `rules.md` override every line here (see "Overrides").
+
+Prices are relative (official pricing, 5.5 models, checked 2026-12-08, https://platform.claude.com/docs/en/about-claude/pricing): Opus costs 2x Sonnet per token. Cache reads cost 0.05x of normal input, a 1 hour cache write 2x, output 5x. In a long agent session most of the cost is re-reading the context on every turn, so **session length matters more than the model**.
+
+## Routing
+
+| Role | Default | Effort | Escalate to Opus when |
+|---|---|---|---|
+| Orchestrator | Opus | medium | always Opus (coordination needs the strongest model) |
+| Planner | Opus | medium | default; Sonnet for small, single-area plans |
+| Plan review | Opus | medium | default |
+| Final code review | Sonnet | medium | security, auth, concurrency, data migration, public API, architecture, or a diff over ~500 lines |
+| Re-check (rare) | Sonnet | low | never; same reviewer model as the first review if that was Opus |
+| Coder | Sonnet | medium | security, concurrency, cross-cutting design, or Sonnet failed twice on the same task (log why) |
+| Analyst (stalled PR) | Opus | medium | default |
+| Executor | Sonnet | medium | same rule as the coder |
+| Triage, research, reading logs and docs | Sonnet or Haiku | low | evaluation that a decision depends on: Opus checks the result |
+| Built-in search subagents (Explore and similar) | Sonnet or Haiku | low | never; they must not inherit Opus |
+
+Notes:
+- Subagents inherit the parent's model unless told otherwise. An Opus Orchestrator therefore starts Opus subagents by default. Set the model per call, define the subagents with a `model:` field, or set `CLAUDE_CODE_SUBAGENT_MODEL` (https://code.claude.com/docs/en/sub-agents).
+- An escalation is a new session (or a handoff) on the stronger model, not a model switch inside a session: every switch starts a cold cache (https://code.claude.com/docs/en/prompt-caching).
+- Optional, experimental: a Sonnet coder with an Opus advisor (`/advisor opus`, https://code.claude.com/docs/en/advisor) instead of an Opus coder. Try it on one bundle and compare before making it a rule.
+- Keep effort per session fixed. `high` and above only with an owner rule.
+
+## Context limits (absolute tokens, not percent)
+
+Percent limits mislead on large windows: 50 percent of a 1M window is 500k tokens per turn.
+
+| Session | Hand over or end at |
+|---|---|
+| Orchestrator | about 250k, or at a natural break |
+| Coder, executor | about 200k; one PR per session, the session ends at merge |
+| Reviewer, planner, analyst | one result per session; no second task |
+
+On the source project coders ran to 650k to 960k. A replay of their real token logs showed a 200k to 250k limit would have cut about a quarter of the whole spend, after paying for the extra handovers.
+
+Long waits (a full check, a lock, an owner answer): when a large session would sit idle for more than about 30 minutes, write a handoff and end it. After the cache expires, the next turn rewrites the whole context at 2x.
+
+## Token hygiene (for every brief)
+
+- Quiet builds and tests: errors and the summary only (`-q`, `| tail -n 80`, a log file plus `grep`). Full logs go to `notes/<name>/`, not into the context.
+- Read line ranges and `grep` hits, not whole files. Review the diff, not the repo.
+- Screenshots: only when they prove something, at scale 1, cropped to the area. Every image stays in the context for all later turns.
+- Briefs link plans and files instead of copying them. Subagents return a path and a summary of at most about 2,000 tokens.
+- No polling loops; wait on events or end the session.
+
+## Overrides
+
+The owner can change any of this at any time. Write it in `rules.md` as one line, newest wins:
+
+```text
+2026-12-10 09:00 OWNER: all coders on Opus until 2026-12-12 (release week).
+2026-12-10 09:05 OWNER: reviews of <area> always Opus.
+2026-12-11 18:00 OWNER: usage mode saving until reset (Sonnet everywhere except the Orchestrator).
+```
+
+Rules:
+- A temporary rule carries `until <date or condition>`. `orch check` reports expired ones; the Orchestrator removes them at the next handover and logs it.
+- A permanent change to the routing table is folded into this file after about a week and deleted from `rules.md`.
+- The Orchestrator asks before an Opus coder only if `rules.md` says so; otherwise it decides by the table and logs the reason in one line.
+
+## Measuring
+
+- `bin/usage-report` reads the local Claude Code session logs and prints cost by role, model, context size and session. Run it weekly and at the owner's request; put the headline in the owner summary.
+- Log the cost of each archived session when the tools show it.

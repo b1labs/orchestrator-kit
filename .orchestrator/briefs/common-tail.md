@@ -7,4 +7,5 @@
 - Your files go under .orchestrator/notes/<your name>/, never at the root. Never start, resume or restart other sessions.
 - Locks: take only what the brief allows; release them and say so in your report.
 - Knowledge line in your report: what this work taught about the system or domain, and where you wrote it down (or "none").
-- Context: hand over to a fresh session at about 60 percent (write handoffs/YYYY-MM-DD/<your name>.md, tell the Orchestrator).
+- Context: hand over to a fresh session at about 200k tokens (write handoffs/YYYY-MM-DD/<your name>.md, tell the Orchestrator). Before a wait longer than about 30 minutes, hand over instead of idling.
+- Tokens: quiet builds and tests (errors and summary only, full logs to notes/<your name>/), read line ranges, screenshots only as proof, at scale 1, cropped. Subagents you start get an explicit model, never Opus by inheritance.

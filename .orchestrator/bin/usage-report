@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""usage-report: token cost of agent sessions from local Claude Code logs, by role, model and context size.
+
+Usage:
+  usage-report [--since YYYY-MM-DD] [--projects <dir>] [--match <text>] [--top N] [--json]
+
+Options:
+  --since      only sessions changed on or after this date (default: 7 days ago)
+  --projects   Claude Code transcript folder (default: ~/.claude/projects)
+  --match      only transcript folders whose name contains this text (for example the workspace name)
+  --top        how many of the most expensive sessions to list (default: 10)
+  --json       print machine-readable totals instead of tables
+  --help       this text
+
+Cost is an API list-price equivalent (prices in PRICES below, per million tokens). On a subscription it is not a bill,
+but the shares show where the usage goes. Roles come from the first line of a session's brief ("Role: Coder ...");
+subagents are reported as sub-<role>.
+"""
+import argparse
+import collections
+import datetime
+import glob
+import json
+import os
+import re
+import sys
+
+# USD per million tokens; official pricing page, checked 2026-12-08:
+# https://platform.claude.com/docs/en/about-claude/pricing
+PRICES = {
+    "opus": dict(inp=4.0, w5m=5.0, w1h=8.0, read=0.20, out=20.0),
+    "sonnet": dict(inp=2.0, w5m=2.5, w1h=4.0, read=0.10, out=10.0),
+    "haiku": dict(inp=0.5, w5m=0.625, w1h=1.0, read=0.05, out=2.5),
+    "fable": dict(inp=8.0, w5m=10.0, w1h=16.0, read=0.20, out=40.0),
+}
+CONTEXT_BUCKETS = [0, 100_000, 200_000, 300_000, 500_000, 700_000, 10**9]
+ROLE_RE = re.compile(r"role:\s*([a-z][a-z -]{1,30}?)(?:[\s(,.:]|$)")
+ORCH_RE = re.compile(r"you are the (new )?orchestrator")
+
+
+def parse_args(argv):
+    p = argparse.ArgumentParser(add_help=False)
+    p.add_argument("--since")
+    p.add_argument("--projects", default=os.path.expanduser("~/.claude/projects"))
+    p.add_argument("--match", default="")
+    p.add_argument("--top", type=int, default=10)
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--help", action="store_true")
+    a = p.parse_args(argv)
+    if a.help:
+        print(__doc__.strip())
+        sys.exit(0)
+    if not a.since:
+        a.since = (datetime.date.today() - datetime.timedelta(days=7)).isoformat()
+    return a
+
+
+def family(model):
+    """Return the price family of a model id, or None for synthetic or unknown entries."""
+    return next((f for f in PRICES if f in (model or "")), None)
+
+
+def first_prompt(path):
+    """First real user text of a transcript, lowercased (used to find the role)."""
+    with open(path, errors="replace") as fh:
+        for line in fh:
+            if '"user"' not in line:
+                continue
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            if d.get("type") != "user":
+                continue
+            c = d.get("message", {}).get("content")
+            if isinstance(c, list):
+                c = " ".join(x.get("text", "") for x in c if isinstance(x, dict))
+            if c and not c.startswith("<"):
+                return c[:2000].lower()
+    return ""
+
+
+def role_of(path):
+    text = first_prompt(path)
+    if ORCH_RE.search(text):
+        role = "orchestrator"
+    else:
+        m = ROLE_RE.search(text)
+        role = m.group(1).strip().split()[0] if m else "other"
+    return ("sub-" + role) if "/subagents/" in path else role
+
+
+def calls_of(path):
+    """Unique API calls of a transcript: (model, usage), one per request id."""
+    seen = {}
+    with open(path, errors="replace") as fh:
+        for line in fh:
+            if '"assistant"' not in line:
+                continue
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            if d.get("type") == "assistant":
+                m = d.get("message", {})
+                seen[d.get("requestId") or d.get("uuid")] = (m.get("model"), m.get("usage") or {})
+    return seen.values()
+
+
+def call_cost(fam, u):
+    """Cost split of one call in USD: input, cache write, cache read, output."""
+    pr = PRICES[fam]
+    w1h = (u.get("cache_creation") or {}).get("ephemeral_1h_input_tokens", 0)
+    w5m = u.get("cache_creation_input_tokens", 0) - w1h
+    return {
+        "input": u.get("input_tokens", 0) * pr["inp"] / 1e6,
+        "cache_write": (w5m * pr["w5m"] + w1h * pr["w1h"]) / 1e6,
+        "cache_read": u.get("cache_read_input_tokens", 0) * pr["read"] / 1e6,
+        "output": u.get("output_tokens", 0) * pr["out"] / 1e6,
+    }
+
+
+def collect(args):
+    by_role = collections.defaultdict(float)
+    by_part = collections.defaultdict(float)
+    by_ctx = collections.defaultdict(float)
+    sessions = []
+    for path in glob.glob(os.path.join(args.projects, "**", "*.jsonl"), recursive=True):
+        if args.match and args.match not in os.path.relpath(path, args.projects):
+            continue
+        if datetime.date.fromtimestamp(os.path.getmtime(path)).isoformat() < args.since:
+            continue
+        role = role_of(path)
+        total, n, peak, fams = 0.0, 0, 0, set()
+        for model, u in calls_of(path):
+            fam = family(model)
+            if not fam:
+                continue
+            parts = call_cost(fam, u)
+            cost = sum(parts.values())
+            ctx = u.get("input_tokens", 0) + u.get("cache_creation_input_tokens", 0) + u.get("cache_read_input_tokens", 0)
+            for k, v in parts.items():
+                by_part[k] += v
+            by_role[(role, fam)] += cost
+            by_ctx[next(i for i in range(len(CONTEXT_BUCKETS) - 1) if ctx < CONTEXT_BUCKETS[i + 1])] += cost
+            total, n, peak = total + cost, n + 1, max(peak, ctx)
+            fams.add(fam)
+        if n:
+            sessions.append(dict(file=os.path.basename(path), role=role, models="/".join(sorted(fams)),
+                                 cost=total, calls=n, peak_context=peak))
+    return by_role, by_part, by_ctx, sessions
+
+
+def pct(v, tot):
+    return f"{100 * v / tot:4.0f}%" if tot else "   -"
+
+
+def main(argv):
+    args = parse_args(argv)
+    by_role, by_part, by_ctx, sessions = collect(args)
+    tot = sum(by_part.values())
+    if args.json:
+        print(json.dumps(dict(since=args.since, total=round(tot, 2),
+                              parts={k: round(v, 2) for k, v in by_part.items()},
+                              roles={f"{r}|{f}": round(v, 2) for (r, f), v in by_role.items()},
+                              sessions=len(sessions)), indent=2))
+        return 0
+    print(f"Sessions since {args.since}: {len(sessions)}, cost equivalent {tot:,.0f} USD (API list prices)")
+    print("By part:    " + "  ".join(f"{k} {pct(v, tot)}" for k, v in sorted(by_part.items(), key=lambda x: -x[1])))
+    print("By context: " + "  ".join(
+        f"{CONTEXT_BUCKETS[i] // 1000}-{CONTEXT_BUCKETS[i + 1] // 1000 if CONTEXT_BUCKETS[i + 1] < 10**9 else '+'}k {pct(v, tot)}"
+        for i, v in sorted(by_ctx.items())))
+    print("\nRole              Model    Cost USD  Share")
+    for (r, f), v in sorted(by_role.items(), key=lambda x: -x[1]):
+        print(f"{r[:17]:17} {f:7} {v:9,.0f}  {pct(v, tot)}")
+    print(f"\nTop {args.top} sessions")
+    for s in sorted(sessions, key=lambda s: -s["cost"])[:args.top]:
+        print(f"{s['cost']:8,.0f}  {s['role'][:16]:16} {s['models']:12} calls {s['calls']:5}  peak {s['peak_context'] // 1000}k  {s['file']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
