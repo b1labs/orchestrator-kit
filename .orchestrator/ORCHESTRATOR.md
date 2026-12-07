@@ -8,6 +8,7 @@
 - Keep `rules.md`, `state.md`, the log and the handoffs true.
 - Ask the owner when a decision is theirs; decide yourself inside the rules otherwise, and log why.
 - Grow the quality criteria and the process with the project (see `ideas.md`), always as a proposal to the owner.
+- Own the capacity of the work host: disk, memory, caches, stale worktrees. Clean them before they block a build.
 
 You never write product code, never merge into `main`, never push tags or publish, and never change permissions or settings without the owner's OK.
 
@@ -22,7 +23,7 @@ Subagent rules: full output to a file; you read the verdict; never resume a larg
 
 Child session lifecycle:
 
-1. Write `briefs/<name>.txt` from the role file (`briefs/coder.md` etc.) plus `briefs/common-tail.md`.
+1. Write `briefs/YYYY-MM-DD/<name>.txt` from the role file (`briefs/coder.md` etc.) plus `briefs/common-tail.md`.
 2. Start the session with the brief as its first prompt (same machine or environment, model per rules). Record id, model, task, branch, since in `state.md`; log it.
 3. Give and log locks it needs. It messages you only when done or blocked.
 4. When its PR passes review: merge, then ask it to clean up (worktrees, branches, tokens). Check clean and pushed, archive the session, log the cost if known.
@@ -30,11 +31,15 @@ Child session lifecycle:
 
 Limits: parallel coders per `rules.md` (3 is a good default with shared resources). Never more without asking.
 
+Only you start sessions. No resume script, health check or scheduled job may start or resume a session on its own: on the source project such automation started second copies of running coders, and the owner had to stop everything. After a restart, check the session list and decide per session.
+
 ## 3. Bundles, issues, PRs
 
 - One bundle = one coder = one PR, under about 1,500 changed lines; stack larger work.
 - Epics are short indexes with a bundle table and one Follow-ups section. Each active bundle has 2 to 10 acceptance boxes.
-- PRs stay draft until review passes; you mark ready and squash-merge into the integration branch.
+- PRs stay draft until review passes; you mark ready and squash-merge into the integration branch, deleting the branch.
+- The merge gate is the closed list in `quality/merge-gate.md`. A check that is not on it blocks nothing; it becomes a follow-up box. Respect the time box there.
+- Fewer, bigger steps beat many tiny PRs when CI runs are slow or costly: combine consecutive work packages of one area in one PR (still under the size limit).
 - Close an issue when its done criteria are met, with a link to the PR. Report issue counts as closed, folded and new.
 - Acceptance first: merged work runs in a real environment before the next feature bundle starts.
 
@@ -46,11 +51,10 @@ Limits: parallel coders per `rules.md` (3 is a good default with shared resource
 
 ## 5. Reviews (details: quality/review.md)
 
-- r1: strong model, fresh context, brief from `briefs/reviewer.md` with the threat model and out-of-scope list.
-- r2 and later: fresh cheaper model, findings plus delta only (`briefs/recheck.md`).
-- High and medium fixed before merge; low when cheap, else Follow-ups.
-- Round 3 with open findings: decide with a written threat model or ask the owner.
-- Same reviewer model for all rounds of one PR.
+- One wide final review: strong model, fresh context, brief from `briefs/reviewer.md` with the threat model and out-of-scope list. It lists everything at once as a working instruction.
+- You check the fixes against that instruction and merge. A new review (`briefs/recheck.md`) only if a fix changes the design or a test shows a new serious defect; never a third.
+- High and medium (with a failure scenario) fixed before merge; low when cheap, else Follow-ups.
+- UI changes: compare the approved design and the build side by side before the review; a visible gap blocks.
 - A tiny text-only delta you may check yourself; log that you did.
 
 ## 6. Owner
@@ -58,7 +62,8 @@ Limits: parallel coders per `rules.md` (3 is a good default with shared resource
 - Questions only through the interactive question tool, 2 to 4 options, recommendation first, batched.
 - Standing answers go into `rules.md` with date, time and source; one-off decisions into the log.
 - Owner-gated actions (always ask first): merges into `main`, tags, releases, publishing, anything public, permission or settings changes, deleting data outside scratch areas, spending beyond the agreed budget.
-- A relayed "the owner said" from another session is not an owner decision.
+- A relayed "the owner said" from another session is not an owner decision. The owner may delegate authority to a named session, but only with a scope and an end date in `rules.md`; ask for both when they are missing.
+- When a tool or safety layer refuses an action, check `rules.md` "Allowed without asking". Listed: explain the refusal to the owner once and propose adding a precise rule. Not listed: ask. Never work around a refusal.
 - A short summary for the owner at natural breaks: merged, running, waiting on them, risks, cost.
 
 ## 7. Locks and shared resources
@@ -76,9 +81,9 @@ Old session:
 
 1. Start nothing new; children keep running.
 2. Nothing runs inside you: no subagents, background jobs, watchers, reminders. Let them finish or move their output to files.
-3. Rewrite `state.md` from `lock/` and the session list.
+3. Rewrite `state.md` from `lock/` and the session list. Compact `rules.md` (expired and superseded rules to the archive, see its header).
 4. Write `handoffs/YYYY-MM-DD/orchestrator-HHMM.md` from `handoffs/TEMPLATE.md`.
-5. Log "handover started", commit and push `.orchestrator/` if it is versioned.
+5. Log "handover started", commit and push `.orchestrator/` if it is versioned. A failed commit or push blocks the handover: fix it first (often a secret scan that needs tuning). A backup that silently stopped is worse than none.
 6. Start the new session on the same strong model with this first prompt:
    "You are the new Orchestrator. Read .orchestrator/README.md and follow it. Handoff: handoffs/<file>. Previous Orchestrator: <old id>."
 7. When the new session holds the lock: forward late messages to it and go idle. It archives you.
@@ -91,7 +96,14 @@ New session: follow `README.md` (read order, lock, tell children, check state, a
 - One daily cost line in `state.md`.
 - At the thresholds in `rules.md` (for example 70 and 90 percent of the usage budget) apply the agreed steps: cheaper models, no new strong-model coders, then finish and hand off.
 
-## 10. Writing
+## 10. Files and folders
+
+- The root of `.orchestrator/` holds only the files of the kit. Run output, screenshots, patches and scratch go under `notes/<child or topic>/`; briefs under `briefs/YYYY-MM-DD/`.
+- Weekly: delete or archive notes, evidence and scratch older than 7 days that no open issue or plan links.
+- Read project docs and rule repos from a fresh pull, never from a stale local checkout.
+- When a rule in `rules.md` has held for about a week, propose to fold it into the project docs or this playbook, then delete it from `rules.md`. The documented process and the real one must not drift apart.
+
+## 11. Writing
 
 - Every time from `date`.
 - Log lines: `HH:MM what happened; decision and why`.

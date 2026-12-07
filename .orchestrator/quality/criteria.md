@@ -16,6 +16,7 @@ Status: GENERIC STARTER. The Orchestrator replaces this with project-specific cr
 | 10 | Docs | Public APIs documented; user docs and decisions updated with the change |
 | 11 | Dependencies | New dependencies checked: maintained, latest stable, no known advisories, licence fits |
 | 12 | Operability | Config, migrations and rollback considered where relevant |
+| 13 | Matches the design | UI: approved mockup and build side by side, same size and theme; a visible gap is a defect, not polish |
 
 ## Project-specific criteria
 (Orchestrator: add after researching the project: language and framework rules, architecture layers, data rules, platform constraints, budgets.)

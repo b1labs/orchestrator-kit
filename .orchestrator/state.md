@@ -1,11 +1,12 @@
 # State (updated YYYY-MM-DD HH:MM)
 
-Rewrite this whole file after every start, merge, archive, lock change and owner decision. Locks from `lock/`, sessions from the session list, times from `date`. Nothing finished stays here.
+Rewrite this whole file after every start, merge, archive, lock change and owner decision. Locks from `lock/`, sessions from the session list, times from `date`. Nothing finished stays here: merges and archived children go to the log only.
 
 setup: not done
 
 ## Orchestrator
-- Session: (id), model, since (time). Lock: orchestrator.lock.
+- Session: (id), level (n-th Orchestrator), model, since (time). Lock: orchestrator.lock.
+- Last commit and push of .orchestrator/: (time, ok or failing and why).
 - Context at last check: (percent).
 
 ## Running children
@@ -26,6 +27,9 @@ setup: not done
 
 ## Next steps (in order)
 1. Setup checklist in README.md.
+
+## Host
+- Free disk: (GB at time). Minimum before heavy jobs: (GB).
 
 ## Cost
 - Today: (sum of archived sessions, if known). Usage budget: (percent, if known).

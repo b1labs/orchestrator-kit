@@ -6,6 +6,7 @@ Propose these to the owner when the project is ready for them; never start them 
 - Acceptance runs: after each wave, run merged work end to end in a real environment.
 - Issue hygiene: weekly pass that closes done issues with links, folds review leftovers into Follow-ups, and reports closed / folded / new.
 - Stale branch and worktree cleanup after merges.
+- Watchdog: a scheduled check that the lock holder is alive. Only worth it if the check can really read the session list; test it once and delete it if it cannot.
 - Docs drift check: compare documented rules and READMEs with what the code and process actually do.
 - Dependency and security sweep: outdated packages, advisories, licence changes, as a proposal list.
 - Flaky test tracker: collect intermittent failures from reports and bundle a fix task.

@@ -2,7 +2,7 @@
 
 A drop-in agent framework for any repository or workspace. One central AI session, the Orchestrator, turns the owner's direction into plans, worker sessions, reviews and merges. It keeps its memory in files, so it can hand its role to a fresh session whenever its context grows.
 
-The kit comes from about two weeks of running this setup on a multi-repo project (7 GitHub repos, a lab of test machines, several hundred merged PRs). The guide below explains how it works, what to keep and what went wrong.
+The kit comes from about three weeks of running this setup on a multi-repo project (7 GitHub repos, a lab of test machines, several hundred merged PRs, 60 Orchestrator handovers). The guide below explains how it works, what to keep and what went wrong.
 
 ## What is in the kit
 
@@ -23,7 +23,7 @@ CLAUDE.md                  one line: @AGENTS.md (for Claude Code)
   briefs/                  role briefs: coder, planner, reviewer, re-check, researcher, common tail
   plans/                   plan template and plans
   reviews/                 review results, one file per round
-  quality/                 criteria, review rules, verdict format
+  quality/                 criteria, review rules, merge gate, verdict format
   lock/                    lock files for shared resources
   notes/                   scratch, evidence, drafts
 ```
@@ -87,11 +87,13 @@ Archive every child session as soon as its work is merged or handed over: check 
 ```text
 idea (owner) -> issue or epic box -> plan (planner) -> plan review (fresh reviewer)
   -> owner picks open questions -> brief -> coder session -> draft PR + tests
-  -> review r1 -> fixes -> re-check (delta only) -> merge into dev (Orchestrator)
+  -> one wide review -> fixes checked by the Orchestrator -> merge gate -> merge into dev
   -> acceptance on a real environment -> release PR dev -> main (owner merges)
 ```
 
 Points where work stops for a decision: the owner's answer to plan questions, the review verdict, and the owner's merge to `main`.
+
+The merge gate (`.orchestrator/quality/merge-gate.md`) is a closed list: full check, platform builds, targeted tests in a real environment, the one review. Anything not on it blocks nothing. A time box per PR (for example 2 hours) ends in a three-line question to the owner. On the source project, merges had grown into hours of extra test series, rehearsals and second reviews until the owner stopped every session; the closed list fixed it. Tests already red on the integration branch are listed in a baseline and do not block; new or changed tests in the real environment run first.
 
 Issue shape that worked:
 
@@ -136,7 +138,7 @@ Lessons from the source project:
 | `log/YYYY-MM-DD.md` | what happened and why, one line per event, real times | append only |
 | `handoffs/` | what the next Orchestrator must know first | one file per handover |
 | `briefs/` | the full brief of every child | one file per child |
-| `plans/`, `reviews/` | full plans and review rounds | one file each, linked by path |
+| `plans/`, `reviews/` | full plans and reviews | one file each, linked by path |
 | `orchestrator.lock` | current Orchestrator | at each handover |
 | `lock/<resource>` | holder of a shared resource | when taken or released |
 
@@ -152,11 +154,12 @@ Why separate files: a single growing queue file (2,300 lines on the source proje
 
 ## 8. Reviews
 
-- First review: strong model, fresh context, given the diff, the issue and the test evidence, never the author's conclusions.
+- One wide, final review: strong model, fresh context, given the diff, the issue and the test evidence, never the author's conclusions. It lists every finding at once as a working instruction (exact edit, done-when condition) and rates every quality criterion in a table.
 - Every review brief states the threat model: what the change must defend against and what is out of scope. Without it, reviewers escalate to ever more exotic cases.
 - Severity: high must be fixed before merge; medium is fixed before merge unless the owner decides otherwise; low is fixed when cheap, else goes to Follow-ups.
-- Later rounds: a fresh cheaper reviewer checks only the delta.
-- Round cap: at round 3 with open findings, the Orchestrator either decides with a written threat model or asks the owner. On the source project one firewall PR went through 7 rounds in 50 minutes because nobody applied the cap.
+- The Orchestrator checks the fixes against that instruction and merges. A new, delta-only review only when a fix changes the design or a test shows a new serious defect; never a third.
+- Why: with review rounds, every round found one more edge case. One firewall PR went through 7 rounds in 50 minutes. Asking for everything at once ended the chains.
+- UI work: the approved mockup and the build side by side before the review; a visible gap blocks the merge.
 - Do not switch reviewer models in the middle of a PR; they calibrate severity differently.
 - The Orchestrator may check a tiny text-only delta itself instead of a re-check.
 
@@ -183,6 +186,10 @@ Any resource two workers can break for each other gets a lock file in `.orchestr
 - Secrets never go into files, briefs, logs or chat.
 - Keep bot or app permissions as narrow as the work allows.
 
+- Write two lists in `rules.md`: what needs the owner first, and what is allowed without asking. When a tool or safety layer refuses an action, the second list answers it instead of a new owner ping.
+- Delegated authority (a session that may decide for the owner) only with a scope and an end date.
+- No script, health check or scheduled job may start or resume agent sessions. On the source project a resume script started second copies of running coders.
+
 ## 12. Quality criteria grow with the project
 
 `.orchestrator/quality/criteria.md` starts with generic criteria. The Orchestrator's first job is to research the project (stack, architecture, existing docs, CI, past bugs) and propose project-specific criteria to the owner. Afterwards it proposes changes when reviews keep finding the same kind of defect, when a criterion never finds anything, or when the project's risks change.
@@ -194,12 +201,19 @@ Any resource two workers can break for each other gets a lock file in `.orchestr
 | Open-issue count goes up while lots of work merges | report closed, folded and new separately; close on met done criteria |
 | Epics of 50 KB nobody can read | index-style epics, short bundle checklists |
 | Every review spawns new issues | rolling Follow-ups section |
-| Review rounds without end | round cap, threat model in the brief |
+| Review rounds without end | one wide review listing everything, threat model in the brief, never a third review |
 | state.md drifts from reality | rewrite it from lock files and the session list |
 | Log times guessed instead of read | take every time from `date` |
 | Coordination files only on one machine | version `.orchestrator/` |
 | Usage budget exhausted mid-push | daily cost line, agreed thresholds |
 | Agents act ahead of the owner (a tag pushed before agreement) | owner-gated actions list |
+| rules.md grows back into a queue (64 KB in 8 days) | one line per rule, size cap, compaction at every handover, fold stable rules into docs |
+| Versioning silently stops (a secret scan blocked every commit) | a failed commit blocks the handover; last push time in state.md |
+| Docs describe an old process | fold stable rules into the docs weekly; pull before reading |
+| Merges drown in extra checks | closed merge gate list, time box |
+| Duplicate sessions after a restart | only the lock holder starts sessions; no auto-resume |
+| Coordination folder fills with run output (2 GB, 600 flat briefs) | notes/<child>/, briefs/<date>/, weekly retention |
+| Limits change often and contradict each other | one rewritten "Current limits" block at the top of rules.md |
 
 ## 14. Published guidance this follows
 

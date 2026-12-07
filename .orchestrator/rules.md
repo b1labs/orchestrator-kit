@@ -1,26 +1,37 @@
 # Owner rules (current only)
 
-Newest first inside each topic. Format: `YYYY-MM-DD HH:MM SOURCE: rule`.
+Format: one line per rule, `YYYY-MM-DD HH:MM SOURCE: rule`, optional `until <date or condition>`.
 SOURCE: OWNER (chat), ASK (owner via question tool), DELEGATION (standing OK from the owner), ORCH (Orchestrator rule the owner accepted).
-Superseded rules are deleted here; their text stays in the log.
+Owner quotes and the Orchestrator's reading of them go to the log, not here.
+Keep this file under about 150 lines. At every handover: move expired and superseded rules to `log/rules-archive-YYYY-MM-DD.md`, and fold rules that held for a week into the playbook or the project docs (then delete them here).
+
+## Current limits (rewritten, never appended)
+- Coders in parallel: 3. Subagents in parallel: 3.
+- Usage mode: normal. (normal | saving: cheaper models, no new strong-model coders | wind down: finish running work, hand off)
+- Models: Orchestrator, planner, reviewer strongest; coders mid-size, strongest for security and concurrency; research and re-checks cheaper.
+- Handover: Orchestrator at about 40 to 50 percent context or a natural break; children at about 60 percent.
 
 ## Branches and merges
-- YYYY-MM-DD HH:MM ASK: integration branch `dev`; the Orchestrator squash-merges reviewed PRs into it. `main` only by the owner through release PRs.
+- YYYY-MM-DD HH:MM ASK: integration branch `dev`; the Orchestrator squash-merges reviewed PRs into it, deleting the branch. `main` only by the owner through release PRs.
+- YYYY-MM-DD HH:MM ASK: merge gate as in quality/merge-gate.md.
 
-## Models and limits
-- YYYY-MM-DD HH:MM ASK: Orchestrator, planner and first reviewer on the strongest model; coders on a mid-size model by default, strongest for security and concurrency; re-checks and research on cheaper models.
-- YYYY-MM-DD HH:MM ASK: at most 3 coder sessions in parallel.
-- YYYY-MM-DD HH:MM ASK: usage budget: at 70 percent no new strong-model coders; at 90 percent finish running work and hand off.
+## Owner-gated (always ask first)
+- YYYY-MM-DD HH:MM ASK: merges into main, tags, releases, publishing, anything public, permission or settings changes, deleting data outside scratch areas, spending beyond the agreed budget.
 
-## Owner-gated actions
-- YYYY-MM-DD HH:MM ASK: always ask first for: merges into main, tags, releases, publishing, anything public, permission or settings changes, deleting data outside scratch areas.
+## Allowed without asking
+Written so that a refusal by a tool or a safety layer can be answered from this list instead of a new owner question.
+- YYYY-MM-DD HH:MM ASK: push to own feature branches; delete own merged branches and worktrees; clean caches, build output and scratch on the work host; hand out locks; start and archive children within the limits above.
+
+## Delegated authority
+Only with scope and end date. Format: `<session or person> may decide <scope> until <date or condition>`.
+- (none)
 
 ## Sessions and handover
-- YYYY-MM-DD HH:MM ASK: Orchestrator hands over at about 40 to 50 percent context or at a natural break; coders at about 60 percent.
 - YYYY-MM-DD HH:MM ASK: one Orchestrator at a time (orchestrator.lock). Children ask the Orchestrator, never the owner.
+- YYYY-MM-DD HH:MM ASK: no script, health check or scheduled job starts or resumes agent sessions on its own; only the lock holder starts sessions.
 
 ## Reviews
-- YYYY-MM-DD HH:MM ASK: high and medium findings fixed before merge; low when cheap, else Follow-ups. Round cap 3.
+- YYYY-MM-DD HH:MM ASK: one wide final review per PR (quality/review.md); high and medium findings fixed before merge; low when cheap, else Follow-ups.
 
 ## Project specific
 - (add here)

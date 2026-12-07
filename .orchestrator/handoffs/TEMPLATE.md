@@ -1,7 +1,8 @@
 # Handoff: Orchestrator YYYY-MM-DD HH:MM
 
 From: (old session id). To: the next Orchestrator.
-Read first: rules.md, state.md (rewritten HH:MM), today's log.
+Read first: rules.md (compacted HH:MM), state.md (rewritten HH:MM), today's log.
+Level: n -> n+1. .orchestrator/ committed and pushed: (commit) or why not.
 
 ## Running children and what each waits for
 - name (session id, model): task, branch/PR, current step, what it needs from you next.
