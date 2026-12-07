@@ -39,6 +39,10 @@ On the source project coders ran to 650k to 960k. A replay of their real token l
 
 Long waits (a full check, a lock, an owner answer): when a large session would sit idle for more than about 30 minutes, write a handoff and end it. After the cache expires, the next turn rewrites the whole context at 2x.
 
+## Never save on verification
+
+Live tests in a real environment, design comparisons (approved mockup next to the build) and the final review are where quality comes from. They are not cut to save tokens. Make them cheap to carry instead: test output goes to a file and only the result enters the context; a comparison is one side-by-side image at scale 1, looked at once, with the verdict written down; a long verification run happens in its own short session, not at the end of a 500k one.
+
 ## Token hygiene (for every brief)
 
 - Quiet builds and tests: errors and the summary only (`-q`, `| tail -n 80`, a log file plus `grep`). Full logs go to `notes/<name>/`, not into the context.
