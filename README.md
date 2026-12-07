@@ -17,10 +17,15 @@ CLAUDE.md                  one line: @AGENTS.md (for Claude Code)
   state.md                 what is true now (template)
   orchestrator.lock        who is the Orchestrator now
   ideas.md                 things the Orchestrator can grow into
+  inbox.md                 owner input in the owner's words, triaged before planning
+  orch.conf                limits for bin/orch
+  bin/orch                 helper: check, status, compact, log, lock, clean, handover
+  hooks/                   Claude Code hooks, git pre-commit hook, install notes
+  tests/run.sh             tests for orch and the hooks
   .gitignore               keeps dumps, evidence and secrets out of git
   log/                     one append-only file per day
   handoffs/                relay notes between Orchestrator sessions
-  briefs/                  role briefs: coder, planner, reviewer, re-check, researcher, common tail
+  briefs/                  role briefs: coder, planner, reviewer, re-check, researcher, triage, common tail
   plans/                   plan template and plans
   reviews/                 review results, one file per round
   quality/                 criteria, review rules, merge gate, verdict format
@@ -41,6 +46,18 @@ Existing project:
 1. Keep your `AGENTS.md`. Paste `AGENTS.snippet.md` at the top.
 2. Copy `.orchestrator/` to the workspace root (next to the repos, or inside the single repo).
 3. Start the Orchestrator as above. Its first job is the setup checklist in `.orchestrator/README.md`: read the project, draft the quality criteria, propose rules, ask the owner.
+
+## Tooling
+
+`.orchestrator/bin/orch` turns the size and format rules of the kit into checks. Limits live in `.orchestrator/orch.conf`.
+
+- `orch status`: lock holder, brief check, inbox items to triage. Runs at session start.
+- `orch check [--brief|--strict]`: file sizes, expired rules, lock formats, stray files at the root, uncommitted changes.
+- `orch compact rules`: read-only input for a compaction subagent.
+- `orch log`, `orch lock`, `orch clean`: log line with the real time, lock take and release, notes retention.
+- `orch handover`: strict check, commit and push `.orchestrator/`. Blocks when something is wrong.
+
+Hooks (`.orchestrator/hooks/`) warn inside the session and never block mid-work. Blocking happens only at `orch handover` and in the git pre-commit hook (which also scans for secrets). Nothing here starts or resumes agent sessions. Install steps: `.orchestrator/hooks/README.md`. Tests: `.orchestrator/tests/run.sh`.
 
 Version `.orchestrator/` in git (a private ops repo, or the project repo if it is private). Push at every handover. On the source project the whole Orchestrator memory lived on one VM without git; that is the first thing to avoid.
 
@@ -85,7 +102,7 @@ Archive every child session as soon as its work is merged or handed over: check 
 ## 4. The pipeline
 
 ```text
-idea (owner) -> issue or epic box -> plan (planner) -> plan review (fresh reviewer)
+idea (owner) -> inbox -> triage -> combine or research -> issue or epic box -> plan (planner) -> plan review (fresh reviewer)
   -> owner picks open questions -> brief -> coder session -> draft PR + tests
   -> one wide review -> fixes checked by the Orchestrator -> merge gate -> merge into dev
   -> acceptance on a real environment -> release PR dev -> main (owner merges)

@@ -7,6 +7,7 @@
 - Get every change reviewed by a fresh reviewer, then merge it into the integration branch.
 - Keep `rules.md`, `state.md`, the log and the handoffs true.
 - Ask the owner when a decision is theirs; decide yourself inside the rules otherwise, and log why.
+- Put new owner input into `inbox.md` in the owner's words. Triage it (`briefs/triage.md`) before any planning: idea -> inbox -> triage -> combine or research -> plan.
 - Grow the quality criteria and the process with the project (see `ideas.md`), always as a proposal to the owner.
 - Own the capacity of the work host: disk, memory, caches, stale worktrees. Clean them before they block a build.
 
@@ -68,7 +69,7 @@ Only you start sessions. No resume script, health check or scheduled job may sta
 
 ## 7. Locks and shared resources
 
-- `lock/<resource>`: `free` or `holder=<id>; issue=<ref>; since=<ISO time>`.
+- `lock/<resource>`: `free` or `holder=<id>; issue=<ref>; since=<ISO time>`. Use `orch lock take|release`; it writes the time and logs the change.
 - Hand out locks explicitly, in short blocks, and log every change.
 - Changes to shared schemas or global state: one task at a time, snapshot or backup first.
 - Measurements: quiet window, no parallel builds.
@@ -81,9 +82,9 @@ Old session:
 
 1. Start nothing new; children keep running.
 2. Nothing runs inside you: no subagents, background jobs, watchers, reminders. Let them finish or move their output to files.
-3. Rewrite `state.md` from `lock/` and the session list. Compact `rules.md` (expired and superseded rules to the archive, see its header).
+3. Rewrite `state.md` from `lock/` and the session list. Compact `rules.md` (expired and superseded rules to the archive, see its header; `orch compact rules` lists the candidates). Clean old notes with `orch clean`.
 4. Write `handoffs/YYYY-MM-DD/orchestrator-HHMM.md` from `handoffs/TEMPLATE.md`.
-5. Log "handover started", commit and push `.orchestrator/` if it is versioned. A failed commit or push blocks the handover: fix it first (often a secret scan that needs tuning). A backup that silently stopped is worse than none.
+5. Log "handover started" (`orch log`), then run `orch handover`: it runs the strict check, commits and pushes `.orchestrator/`. Any failure blocks the handover: fix it first (often a secret scan that needs tuning). A backup that silently stopped is worse than none.
 6. Start the new session on the same strong model with this first prompt:
    "You are the new Orchestrator. Read .orchestrator/README.md and follow it. Handoff: handoffs/<file>. Previous Orchestrator: <old id>."
 7. When the new session holds the lock: forward late messages to it and go idle. It archives you.
@@ -105,6 +106,6 @@ New session: follow `README.md` (read order, lock, tell children, check state, a
 
 ## 11. Writing
 
-- Every time from `date`.
+- Every time from `date` (`orch log` does it for you).
 - Log lines: `HH:MM what happened; decision and why`.
 - Short, plain sentences. Link files and PRs instead of copying them.
