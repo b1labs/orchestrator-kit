@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# pre-commit: git hook of the Orchestrator kit. Blocks a commit on (1) orch check --strict when
+# files under .orchestrator are staged, (2) a secret found in staged additions.
+#
+# Usage: install as .git/hooks/pre-commit (symlink, see hooks/README.md); no arguments.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+ORCH_HOME="$(cd "$HERE/.." && pwd)"
+ORCH="$ORCH_HOME/bin/orch"
+fail=0
+
+# 1. Orchestrator check, only when this commit touches the Orchestrator folder.
+top="$(git rev-parse --show-toplevel)"
+touches=0
+while IFS= read -r -d '' p; do
+  [[ "$top/$p" == "$ORCH_HOME/"* ]] && touches=1
+done < <(git diff --cached --name-only -z --diff-filter=ACMRD)
+if ((touches)); then
+  # --no-git: the staged change itself is the "uncommitted change".
+  if ! out="$("$ORCH" --dir "$ORCH_HOME" check --strict --no-git)"; then
+    echo "pre-commit: orch check --strict failed:" >&2
+    echo "$out" >&2
+    fail=1
+  fi
+fi
+
+# 2. Secret scan of added lines. Patterns are assembled from parts so this file does not match itself.
+dash='-----'
+PATTERNS=(
+  "${dash}BEGIN [A-Z ]*PRIVATE KEY${dash}"
+  'gh[pousr]_[A-Za-z0-9]{20,}'
+  'github_pat_[A-Za-z0-9_]{20,}'
+  '(^|[^A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}'
+  'AKIA[0-9A-Z]{16}'
+  'xox[bap]-[A-Za-z0-9-]{10,}'
+)
+
+tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
+# Records: path<TAB>line<TAB>content of every added line.
+git diff --cached -U0 --no-color --diff-filter=ACMR | awk '
+  /^\+\+\+ / { path = substr($0, 7); next }
+  /^@@ /     { s = $3; sub(/^\+/, "", s); sub(/,.*/, "", s); line = s + 0; next }
+  /^\+/      { printf "%s\t%d\t%s\n", path, line, substr($0, 2); line++ }
+' > "$tmp"
+
+mask() { local v="$1"; printf '%s****' "${v:0:4}"; }
+
+for pat in "${PATTERNS[@]}"; do
+  while IFS= read -r rec; do
+    [[ -n "$rec" ]] || continue
+    f="${rec%%$'\t'*}"; rest="${rec#*$'\t'}"; ln="${rest%%$'\t'*}"; content="${rest#*$'\t'}"
+    val="$(grep -oE -- "$pat" <<<"$content" | sed -n 1p)"
+    val="${val#[^A-Za-z0-9-]}"
+    # sk- style keys must contain a digit, which separates them from plain words like "sk-learn-...".
+    if [[ "$pat" == *'sk-'* && ! "$val" =~ [0-9] ]]; then continue; fi
+    echo "pre-commit: possible secret in $f:$ln: $(mask "$val") (pattern: ${pat:0:24})" >&2
+    fail=1
+  done < <(grep -E -- "$pat" "$tmp" || true)
+done
+
+if ((fail)); then
+  echo "pre-commit: commit blocked. Fix the findings (a secret must never be committed)." >&2
+  exit 1
+fi
+exit 0

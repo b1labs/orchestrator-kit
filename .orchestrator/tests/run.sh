@@ -1,0 +1,236 @@
+#!/usr/bin/env bash
+# run.sh: tests for bin/orch and the hooks (plain bash, no bats needed).
+#
+# Usage: .orchestrator/tests/run.sh   (exit 0 when all pass)
+set -uo pipefail
+
+HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+SRC="$(cd "$HERE/.." && pwd)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+PASS=0
+FAIL=0
+
+ok() { PASS=$((PASS + 1)); echo "ok   $1"; }
+bad() { FAIL=$((FAIL + 1)); echo "FAIL $1"; [[ -n "${2:-}" ]] && echo "     $2"; }
+# expect <name> <expected exit> <cmd...>; output kept in $OUT
+expect() {
+  local name="$1" want="$2"
+  shift 2
+  OUT="$("$@" 2>&1)"
+  local got=$?
+  if ((got == want)); then ok "$name"; else bad "$name" "exit $got, wanted $want: $OUT"; fi
+}
+has() { # has <name> <text>: $OUT contains text
+  if grep -qF -- "$2" <<<"$OUT"; then ok "$1"; else bad "$1" "missing '$2' in: $OUT"; fi
+}
+hasnt() {
+  if grep -qF -- "$2" <<<"$OUT"; then bad "$1" "unexpected '$2' in: $OUT"; else ok "$1"; fi
+}
+
+# Fresh fixture: a copy of the kit folder (no git, so git checks stay out of the way).
+fixture() {
+  F="$TMP/fx$RANDOM$RANDOM/.orchestrator"
+  mkdir -p "$F"
+  cp -a "$SRC/." "$F/"
+  rm -rf "$F/tests" "$F/.git"
+  mkdir -p "$F/tests"
+  O="$F/bin/orch"
+}
+
+# 1. clean fixture
+fixture
+expect "clean fixture passes check --strict" 0 "$O" check --strict
+expect "clean --brief is silent" 0 "$O" check --brief
+[[ -z "$OUT" ]] && ok "brief output empty" || bad "brief output empty" "$OUT"
+expect "--help prints usage" 0 "$O" --help
+has "help has Usage:" "Usage:"
+expect "check --help" 0 "$O" check --help
+has "check --help lists check" "orch check"
+
+# 2. oversized rules
+fixture
+for i in $(seq 1 160); do echo "- 2026-01-01 00:00 ASK: filler rule $i" >> "$F/rules.md"; done
+expect "oversized rules fails --strict" 1 "$O" check --strict
+has "rules size reported" "rules.md has"
+expect "oversized rules without --strict exits 0" 0 "$O" check
+
+# 3. expired until, long rule
+fixture
+echo "- 2026-01-01 00:00 ASK: old rule until 2020-01-01" >> "$F/rules.md"
+echo "- 2026-01-01 00:00 ASK: future rule until 2999-01-01" >> "$F/rules.md"
+expect "expired until reported" 1 "$O" check --strict
+has "expired rule named" "expired (until 2020-01-01)"
+hasnt "future rule not reported" "2999"
+expect "compact rules lists expired" 0 "$O" compact rules
+has "compact shows expired" "old rule until 2020-01-01"
+long="$(printf 'x%.0s' $(seq 1 320))"
+echo "- $long" >> "$F/rules.md"
+expect "overlong rule reported" 1 "$O" check --strict
+has "overlong named" "over 300 chars"
+
+# 4. bad locks, root entry
+fixture
+echo "garbage" > "$F/lock/db"
+expect "bad lock format reported" 1 "$O" check --strict
+has "bad lock named" "lock/db has a bad format"
+echo "free" > "$F/lock/db"
+echo "holder=x" > "$F/orchestrator.lock"
+expect "bad orchestrator.lock reported" 1 "$O" check --strict
+has "orchestrator.lock named" "orchestrator.lock has a bad format"
+echo "holder=sess_1; since=2026-12-01T10:00:00+01:00" > "$F/orchestrator.lock"
+expect "good orchestrator.lock passes" 0 "$O" check --strict
+mkdir "$F/junk-dump"
+expect "unexpected root entry reported" 1 "$O" check --strict
+has "root entry named" "junk-dump"
+rmdir "$F/junk-dump"
+
+# 5. lock take / conflict / release, log
+fixture
+echo free > "$F/lock/db"
+expect "lock take" 0 "$O" lock take db --holder a1 --issue repo#1
+has "take writes holder" "holder=a1; issue=repo#1; since="
+expect "lock file valid" 0 "$O" check --strict
+expect "lock conflict fails" 1 "$O" lock take db --holder b2 --issue repo#2
+has "conflict names holder" "held"
+expect "release by other fails" 1 "$O" lock release db --holder b2
+expect "lock show" 0 "$O" lock show db
+has "show holder" "holder=a1"
+expect "take dry-run changes nothing" 0 "$O" lock release db --holder a1 --dry-run
+has "dry-run says would" "would write"
+expect "still held after dry-run" 0 "$O" lock show db
+has "still held" "holder=a1"
+expect "lock release" 0 "$O" lock release db --holder a1
+expect "free after release" 0 "$O" lock show db
+has "shows free" "db: free"
+expect "bad resource name rejected" 1 "$O" lock take ../x --holder a --issue i
+LOGF="$F/log/$(date +%F).md"
+if grep -qE '^- [0-9]{2}:[0-9]{2} Lock db taken by a1' "$LOGF"; then ok "lock change logged"; else bad "lock change logged" "$(cat "$LOGF" 2>/dev/null)"; fi
+rm -f "$LOGF"
+expect "log command" 0 "$O" log "hello world"
+if [[ "$(head -n1 "$LOGF")" == "# Log $(date +%F)" ]]; then ok "log header created"; else bad "log header created" "$(head -n1 "$LOGF")"; fi
+if grep -qE '^- [0-9]{2}:[0-9]{2} hello world$' "$LOGF"; then ok "log line format"; else bad "log line format" "$(cat "$LOGF")"; fi
+
+# 6. clean
+fixture
+mkdir -p "$F/notes"
+echo "old" > "$F/notes/old-unref.md"
+echo "old" > "$F/notes/old-ref.md"
+touch "$F/notes/red-baseline.md"
+touch -d '30 days ago' "$F/notes/old-unref.md" "$F/notes/old-ref.md" "$F/notes/red-baseline.md" "$F/notes/README.md"
+echo "- see notes/old-ref.md" >> "$F/state.md"
+expect "clean --dry-run" 0 "$O" clean --dry-run
+has "lists old unreferenced" "would delete: notes/old-unref.md"
+hasnt "does not list referenced" "would delete: notes/old-ref.md"
+hasnt "does not list red-baseline" "red-baseline"
+[[ -e "$F/notes/old-unref.md" ]] && ok "dry-run deleted nothing" || bad "dry-run deleted nothing"
+expect "clean deletes" 0 "$O" clean
+[[ ! -e "$F/notes/old-unref.md" && -e "$F/notes/old-ref.md" && -e "$F/notes/red-baseline.md" && -e "$F/notes/README.md" ]] &&
+  ok "clean kept referenced and protected" || bad "clean kept referenced and protected"
+grep -q 'Notes cleanup' "$F/log/$(date +%F).md" && ok "clean logged" || bad "clean logged"
+
+# 7. inbox
+fixture
+cat >> "$F/inbox.md" <<'EOT'
+## I-0001 first (2026-12-01 10:00, OWNER)
+> make it fast
+- combine-with:
+- needs:
+- size:
+- status: new
+
+## I-0002 second (2026-12-01 10:05, OWNER)
+> fix the thing
+- combine-with: none
+- needs: none
+- size: small
+- status: triaged
+
+## I-0003 third (2026-12-01 10:06, OWNER)
+> more
+- combine-with: none
+- needs: web
+- size:
+- status: triaged
+EOT
+expect "inbox check" 1 "$O" check --strict
+has "new item waits" "I-0001 waits for triage"
+has "missing size reported" "I-0003 (triaged) is missing triage fields: size"
+hasnt "complete item fine" "I-0002"
+expect "status" 0 "$O" status
+has "status counts waiting" "inbox: 2 item(s) waiting"
+
+# 8. handover (git fixture with a bare remote)
+fixture
+expect "handover --dry-run (no git)" 0 "$O" handover --dry-run
+git init -q --bare "$TMP/remote.git" 2>/dev/null
+git -C "$F/.." init -q -b dev 2>/dev/null
+git -C "$F/.." config user.name t
+git -C "$F/.." config user.email t@example.invalid
+git -C "$F/.." remote add origin "$TMP/remote.git"
+expect "handover --dry-run (git)" 0 "$O" handover --dry-run
+has "dry-run shows commit" "would run: git commit"
+has "dry-run shows push" "would run: git push"
+[[ -z "$(git -C "$F/.." log --oneline 2>/dev/null)" ]] && ok "dry-run committed nothing" || bad "dry-run committed nothing"
+expect "handover commits and pushes" 0 "$O" handover
+git -C "$TMP/remote.git" log --oneline dev 2>/dev/null | grep -q 'chore(orch): handover' && ok "remote has handover commit" || bad "remote has handover commit"
+echo "garbage" > "$F/lock/bad"
+expect "handover blocked by check" 1 "$O" handover
+has "blocked message" "handover blocked:"
+
+# 9. pre-commit secret scan
+fixture
+R="$F/.."
+git -C "$R" init -q -b dev 2>/dev/null
+git -C "$R" config user.name t
+git -C "$R" config user.email t@example.invalid
+ln -s ../../.orchestrator/hooks/pre-commit "$R/.git/hooks/pre-commit"
+fake="ghp_$(printf 'aB3%.0s' $(seq 1 12))"
+echo "token = $fake" > "$R/app.txt"
+git -C "$R" add app.txt
+expect "pre-commit flags ghp_ token" 1 git -C "$R" commit -q -m "test"
+has "finding has file and line" "app.txt:1"
+hasnt "value is masked" "$fake"
+git -C "$R" reset -q
+{
+  echo "session: session_01AbCdEfGhIjKlMnOpQrStUvWx"
+  echo "commit: 4f9c2ab and 4f9c2ab7d1e0c3a5b6978f0e1d2c3b4a5f6e7d8c"
+  echo "at 2026-12-01T10:00:00+01:00 task-force-something-very-long-name"
+} > "$R/app.txt"
+git -C "$R" add app.txt
+expect "pre-commit passes session id, sha, ISO time" 0 git -C "$R" commit -q -m "test"
+printf 'k=%s\n' "AKIA$(printf 'ABCD%.0s' 1 2 3 4)" > "$R/b.txt"
+printf 'k=%s\n' "-----BEGIN RSA PRIVATE KEY-----" > "$R/c.txt"
+git -C "$R" add b.txt c.txt
+expect "pre-commit flags AKIA and private key" 1 git -C "$R" commit -q -m "test2"
+has "AKIA flagged" "b.txt:1"
+has "key flagged" "c.txt:1"
+
+# 10. post-edit.sh
+fixture
+H="$F/hooks/post-edit.sh"
+run_hook() { printf '%s' "$1" | "$H"; }
+expect "post-edit ignores unrelated path" 0 run_hook '{"tool_input":{"file_path":"/x/src/app.py"}}'
+[[ -z "$OUT" ]] && ok "ignored path prints nothing" || bad "ignored path prints nothing" "$OUT"
+expect "post-edit ignores garbage input" 0 run_hook 'not json'
+expect "post-edit clean rules is silent" 0 run_hook "{\"tool_input\":{\"file_path\":\"$F/rules.md\"}}"
+[[ -z "$OUT" ]] && ok "clean edit prints nothing" || bad "clean edit prints nothing" "$OUT"
+echo "- 2026-01-01 00:00 ASK: old until 2020-01-01" >> "$F/rules.md"
+expect "post-edit warns on expired rule, exit 0" 0 run_hook "{\"tool_input\":{\"file_path\":\"$F/rules.md\"}}"
+has "emits additionalContext" "additionalContext"
+has "emits finding" "expired"
+if command -v jq >/dev/null && jq -e '.hookSpecificOutput.hookEventName == "PostToolUse"' <<<"$OUT" >/dev/null; then ok "output is valid hook JSON"; else bad "output is valid hook JSON" "$OUT"; fi
+
+# 11. settings example is valid JSON
+if python3 -m json.tool "$SRC/hooks/claude-settings.example.json" >/dev/null 2>&1; then ok "settings example is valid JSON"; else bad "settings example is valid JSON"; fi
+
+# shellcheck
+if command -v shellcheck >/dev/null 2>&1; then
+  if shellcheck -x "$SRC/bin/orch" "$SRC/hooks/post-edit.sh" "$SRC/hooks/pre-commit" "$SRC/tests/run.sh"; then ok "shellcheck clean"; else bad "shellcheck clean"; fi
+else
+  echo "skip shellcheck not installed"
+fi
+
+echo
+echo "passed: $PASS, failed: $FAIL"
+((FAIL == 0))
