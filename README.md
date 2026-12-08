@@ -124,6 +124,8 @@ The Orchestrator runs these itself; hooks run some of them automatically.
 
 Hooks warn inside a session and never block in the middle of work. Blocking only happens at handover and in the git pre-commit hook, which also scans for leaked secrets. Nothing in the kit starts or resumes agent sessions on its own. Install details: [`hooks/README.md`](.orchestrator/hooks/README.md).
 
+The tools run on Linux and macOS (including the stock bash 3.2 and BSD tools there). They need git, and jq or python3 for the hooks; `usage-report` needs python3.
+
 ## 💰 Usage
 
 Agent teams are expensive: published numbers range from about 7 to 15 times the tokens of a normal chat. The biggest lever is not the model but the length of each session, because every turn re-reads the whole context. On the source project, replaying the real logs showed:
