@@ -19,9 +19,11 @@ Status: GENERIC STARTER. The Orchestrator replaces this with project-specific cr
 | 13 | Matches the design | UI: approved mockup and build side by side, same size and theme; a visible gap is a defect, not polish |
 
 ## Project-specific criteria
+
 (Orchestrator: add after researching the project: language and framework rules, architecture layers, data rules, platform constraints, budgets.)
 
 ## How the criteria evolve
+
 - The Orchestrator keeps a tally in the log of which criteria reviews actually find defects under.
 - Every few weeks (or when asked) it proposes to the owner: new criteria for repeated defect kinds, sharper checks for vague ones, removal of ones that never find anything.
 - Accepted changes are recorded in rules.md (date, source) and here.

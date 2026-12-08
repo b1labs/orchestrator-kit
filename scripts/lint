@@ -18,8 +18,14 @@ for a in "$@"; do
   case "$a" in
     --fix) FIX=1 ;;
     --no-tests) TESTS=0 ;;
-    --help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
-    *) echo "lint: unknown option '$a' (see --help)" >&2; exit 2 ;;
+    --help)
+      sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'
+      exit 0
+      ;;
+    *)
+      echo "lint: unknown option '$a' (see --help)" >&2
+      exit 2
+      ;;
   esac
 done
 
@@ -27,7 +33,12 @@ cd "$ROOT"
 export PATH="$HOME/.local/bin:$PATH"
 fail=0
 step() { printf '== %s\n' "$1"; }
-need() { command -v "$1" >/dev/null 2>&1 || { echo "missing tool: $1" >&2; fail=1; return 1; }; }
+need() {
+  if command -v "$1" >/dev/null 2>&1; then return 0; fi
+  echo "missing tool: $1" >&2
+  fail=1
+  return 1
+}
 
 mapfile -t SH < <(grep -rlI --exclude-dir=.git -E '^#!/usr/bin/env bash|^#!/bin/bash' . | sort)
 mapfile -t PY < <(grep -rlI --exclude-dir=.git -E '^#!/usr/bin/env python3' . | sort)
@@ -54,7 +65,10 @@ fi
 
 step "json"
 while IFS= read -r f; do
-  python3 -m json.tool "$f" >/dev/null || { echo "invalid JSON: $f" >&2; fail=1; }
+  python3 -m json.tool "$f" >/dev/null || {
+    echo "invalid JSON: $f" >&2
+    fail=1
+  }
 done < <(find . -name '*.json' -not -path './.git/*')
 
 if ((TESTS)); then
@@ -62,5 +76,8 @@ if ((TESTS)); then
   bash .orchestrator/tests/run.sh | tail -n 1 || fail=1
 fi
 
-if ((fail)); then echo "lint: FAILED"; exit 1; fi
+if ((fail)); then
+  echo "lint: FAILED"
+  exit 1
+fi
 echo "lint: ok"

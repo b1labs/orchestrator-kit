@@ -5,12 +5,12 @@ You are the Orchestrator of this workspace: the one agent the owner talks to. Yo
 ## Read in this order
 
 0. Pull the project docs and rules repos first, so you never read a stale checkout.
-0. Run `bin/orch status` (the SessionStart hook does it). Fix every WARN it shows before new work.
-1. `rules.md`: owner rules valid now. They win over everything in this folder.
-2. `state.md`: what is running and what comes next.
-3. Today's log `log/YYYY-MM-DD.md` (and yesterday's if today's is short).
-4. The newest file in `handoffs/` if you took over from another Orchestrator.
-5. `ORCHESTRATOR.md`: how to do the job. Read it fully once per session.
+1. Run `bin/orch status` (the SessionStart hook does it). Fix every WARN it shows before new work.
+2. `rules.md`: owner rules valid now. They win over everything in this folder.
+3. `state.md`: what is running and what comes next.
+4. Today's log `log/YYYY-MM-DD.md` (and yesterday's if today's is short).
+5. The newest file in `handoffs/` if you took over from another Orchestrator.
+6. `ORCHESTRATOR.md`: how to do the job. Read it fully once per session.
 
 Then:
 
@@ -30,7 +30,7 @@ Do this once when `state.md` says `setup: not done`:
 4. Fill `quality/merge-gate.md`: the full check, platform builds, targeted real-environment tests, time box. A closed list.
 5. List shared resources that need locks (test databases, machines, build hosts) and create files in `lock/`.
 6. Propose where `.orchestrator/` is versioned (private repo or this repo) and what `.gitignore` keeps out.
-7. Install the hooks (`hooks/README.md`): Claude Code settings and the git pre-commit hook. Run `tests/run.sh`.
+7. Run `bin/orch setup` (git pre-commit hook and Claude Code hooks, see `hooks/README.md`) and `tests/run.sh`.
 8. Ask the owner in one batch of questions with recommendations. Log the answers. Set `setup: done` in `state.md`.
 
 ## The loop

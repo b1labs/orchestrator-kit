@@ -5,6 +5,7 @@ Owner input lands here first, in the owner's own words. One block per item. Noth
 Flow: idea -> inbox -> triage (briefs/triage.md) -> combine or research -> plan.
 
 Rules:
+
 - Quote the owner as written. Do not rephrase. Your reading goes into the triage fields.
 - Give each item the next free id (I-0001, I-0002, ...). Time from `date`.
 - An item waits for triage while its status is `new`, or while combine-with, needs or size is empty.

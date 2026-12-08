@@ -1,249 +1,146 @@
-# Orchestrator kit
+# 🧭 Orchestrator kit
 
-A drop-in agent framework for any repository or workspace. One central AI session, the Orchestrator, turns the owner's direction into plans, worker sessions, reviews and merges. It keeps its memory in files, so it can hand its role to a fresh session whenever its context grows.
+You talk to one AI agent, the Orchestrator, and it runs your project. You bring the vision and make the decisions. The Orchestrator turns them into plans, starts coder sessions, has every change reviewed by a fresh agent, merges what passes and keeps you informed. Its memory lives in plain files, so a fresh session can take over whenever the current one gets too long.
 
-The kit comes from about three weeks of running this setup on a multi-repo project (7 GitHub repos, a lab of test machines, several hundred merged PRs, 60 Orchestrator handovers). The guide below explains how it works, what to keep and what went wrong.
+The kit is a set of templates, role briefs and a few small tools. It came out of three weeks of running this setup on a real multi-repo project: 7 repositories, a lab of test machines, several hundred merged pull requests and about 60 Orchestrator handovers. Everything that went wrong there is written into the rules here.
 
-## What is in the kit
+## 🗣️ How you work with it
 
-```text
-AGENTS.md                  template for a new project (pointer to the Orchestrator)
-AGENTS.snippet.md          block to paste into an existing AGENTS.md
-CLAUDE.md                  one line: @AGENTS.md (for Claude Code)
-.orchestrator/
-  README.md                start here: the Orchestrator's read order and loop
-  ORCHESTRATOR.md          the role playbook
-  rules.md                 current owner rules (template)
-  state.md                 what is true now (template)
-  orchestrator.lock        who is the Orchestrator now
-  ideas.md                 things the Orchestrator can grow into
-  models.md                model routing, effort, context limits, token hygiene, owner overrides
-  inbox.md                 owner input in the owner's words, triaged before planning
-  orch.conf                limits for bin/orch
-  bin/orch                 helper: check, status, compact, log, lock, clean, handover
-  bin/usage-report         token cost by role, model and context size from local session logs
-  hooks/                   Claude Code hooks, git pre-commit hook, install notes
-  tests/run.sh             tests for orch and the hooks
-  .gitignore               keeps dumps, evidence and secrets out of git
-  log/                     one append-only file per day
-  handoffs/                relay notes between Orchestrator sessions
-  briefs/                  role briefs: coder, planner, reviewer, re-check, researcher, triage, common tail
-  plans/                   plan template and plans
-  reviews/                 review results, one file per PR
-  quality/                 criteria, review rules, merge gate, verdict format
-  lock/                    lock files for shared resources
-  notes/                   scratch, evidence, drafts
+You never need a command. You write in chat, as you would to a lead developer:
+
+> "I want customers to export their reports as PDF. Plan it."
+>
+> "Go with option b."
+>
+> "All coders on Opus until Friday, it's release week."
+>
+> "How much usage did we spend this week?"
+
+The Orchestrator does the rest:
+
+- 💡 It writes your idea down in your own words, checks whether it overlaps with other open ideas and what needs research first.
+- 📋 A planner agent writes a plan. A fresh reviewer checks it. You get the open questions as a short multiple-choice list, with a recommendation first.
+- 👩‍💻 Coder sessions build one pull request each, with tests, against acceptance checks agreed before coding.
+- 🔍 A reviewer that never saw the coder's reasoning checks every change. Only what passes the merge gate goes into the integration branch.
+- 🚀 Releases, tags, anything public and anything risky wait for you.
+
+You stay the source of direction and taste. The system builds; you decide.
+
+## 🔄 How a feature travels
+
+```mermaid
+flowchart LR
+  A[💡 Your idea] --> B[📥 Inbox and triage]
+  B --> C[📋 Plan and plan review]
+  C --> D{❓ Your decisions}
+  D --> E[👩‍💻 Coder session]
+  E --> F[🔍 Fresh review]
+  F --> G[✅ Merge gate]
+  G --> H[🧪 Real environment]
+  H --> I{🚀 Your release}
 ```
 
-## Install
+Work stops in three places until someone decides: your answers to the plan questions, the review verdict, and your merge into `main`.
+
+## 👥 Who does what
+
+| Role | Model by default | Job |
+|---|---|---|
+| 🧑 Owner (you) | human | direction, decisions, budget, releases, anything public |
+| 🧭 Orchestrator | strongest | plans, starts and retires sessions, merges into the integration branch, keeps the files current |
+| 📋 Planner | strongest | phases, acceptance checks, risks, questions with a recommendation |
+| 👩‍💻 Coder | mid-size (Sonnet) | one pull request, tests, proof that the acceptance checks pass |
+| 🔍 Reviewer | by risk | one wide review per pull request, every finding as an exact fix |
+| 🔎 Researcher, triage | cheaper | web, docs and code research with sources |
+
+Sonnet where possible, Opus where needed. Your rules override any of this at any time, also just for a few days. Details in [`models.md`](.orchestrator/models.md).
+
+## 🚀 Install
 
 New project:
 
-1. Copy `AGENTS.md`, `CLAUDE.md` and `.orchestrator/` to the workspace root.
+1. Copy `AGENTS.md`, `CLAUDE.md`, `.claude/` and `.orchestrator/` into the root of your workspace.
 2. Fill in the project section of `AGENTS.md` (two or three lines).
-3. Start one session with: "You are the Orchestrator. Read .orchestrator/README.md and start."
+3. Start one Claude Code session and say: "You are the Orchestrator. Read .orchestrator/README.md and start."
 
 Existing project:
 
-1. Keep your `AGENTS.md`. Paste `AGENTS.snippet.md` at the top.
-2. Copy `.orchestrator/` to the workspace root (next to the repos, or inside the single repo).
-3. Start the Orchestrator as above. Its first job is the setup checklist in `.orchestrator/README.md`: read the project, draft the quality criteria, propose rules, ask the owner.
+1. Keep your `AGENTS.md` and paste [`AGENTS.snippet.md`](AGENTS.snippet.md) at the top.
+2. Copy `.orchestrator/` next to your repositories (or into the single repo). If you already have `.claude/settings.json`, the Orchestrator merges the kit's hooks into it.
+3. Start the Orchestrator as above.
 
-## Tooling
+Its first job is a setup checklist: it reads your project, drafts quality criteria and a merge gate for your stack, proposes the first rules and asks you in one batch of questions. It also runs `orch setup`, which registers the hooks.
 
-The owner never runs these commands. The owner talks to the Orchestrator in chat ("clean up", "how much usage did we spend this week?", "hand over"); the Orchestrator runs the tools itself, and the hooks run some of them automatically.
+Keep `.orchestrator/` in git (a private repo, or the project repo if that is private). On the source project the whole memory once lived on a single machine without git. Avoid that first.
 
-`.orchestrator/bin/orch` turns the size and format rules of the kit into checks. Limits live in `.orchestrator/orch.conf`.
+## 🧰 Tools the Orchestrator uses
 
-- `orch status`: lock holder, brief check, inbox items to triage. Runs at session start.
-- `orch check [--brief|--strict]`: file sizes, expired rules, lock formats, stray files at the root, uncommitted changes.
-- `orch compact rules`: read-only input for a compaction subagent.
-- `orch log`, `orch lock`, `orch clean`: log line with the real time, lock take and release, notes retention.
-- `orch handover`: strict check, commit and push `.orchestrator/`. Blocks when something is wrong.
-- `bin/usage-report`: where the tokens go (role, model, context size, top sessions). The Orchestrator puts the headline into its owner summary.
+The Orchestrator runs these itself; hooks run some of them automatically.
 
-Hooks (`.orchestrator/hooks/`) warn inside the session and never block mid-work. Blocking happens only at `orch handover` and in the git pre-commit hook (which also scans for secrets). Nothing here starts or resumes agent sessions. Install steps: `.orchestrator/hooks/README.md`. Tests: `.orchestrator/tests/run.sh`.
+| Tool | What it does |
+|---|---|
+| `orch status` | runs at every session start: who holds the lock, what needs attention, ideas waiting for triage |
+| `orch check` | file sizes, expired temporary rules, lock formats, stray files, uncommitted memory |
+| `orch compact rules` | lists the rules that can be archived, as input for a cleanup agent |
+| `orch log`, `orch lock` | log lines with the real time, locks on shared test machines or databases |
+| `orch clean` | removes old scratch notes that nothing links to any more |
+| `orch handover` | final check, then commit and push the memory; a failure stops the handover |
+| `orch setup` | registers the git pre-commit hook and the Claude Code hooks, once per project |
+| `usage-report` | where the tokens went: by role, model, context size and session |
 
-Version `.orchestrator/` in git (a private ops repo, or the project repo if it is private). Push at every handover. On the source project the whole Orchestrator memory lived on one VM without git; that is the first thing to avoid.
+Hooks warn inside a session and never block in the middle of work. Blocking only happens at handover and in the git pre-commit hook, which also scans for leaked secrets. Nothing in the kit starts or resumes agent sessions on its own. Install details: [`hooks/README.md`](.orchestrator/hooks/README.md).
 
----
+## 💰 Usage
 
-# Guide: working with a central Orchestrator
+Agent teams are expensive: published numbers range from about 7 to 15 times the tokens of a normal chat. The biggest lever is not the model but the length of each session, because every turn re-reads the whole context. On the source project, replaying the real logs showed:
 
-## 1. The idea
+- ending sessions at about 200k to 250k tokens would have saved about a quarter of all usage,
+- Sonnet coders wherever Opus was not needed, roughly another tenth,
+- planners and reviewers, where the quality comes from, were only 15 to 20 percent of the total.
 
-The owner talks to one agent. That agent plans and coordinates but does not write product code. Workers build in their own sessions; fresh reviewers check them; the Orchestrator merges what passes into the integration branch (for example `dev`). The owner keeps direction, risk and anything public.
+So the kit keeps the expensive thinking where it pays off (planning, review, live tests and design comparisons) and saves on long sessions and on noise in the context. See [`models.md`](.orchestrator/models.md).
 
-Everything that must survive lives in files or on GitHub. Context windows are treated as disposable.
+## 🛡️ Safety rails
 
-## 2. Roles
+- Only you merge into `main`, tag, release, publish or change permissions and settings.
+- Two lists in `rules.md`: what always needs you first, and what the agents may do without asking.
+- No agent bypasses a guard or a hook. Secrets never go into files, briefs, logs or chat.
+- One Orchestrator at a time, enforced by a lock file. Children ask the Orchestrator, never you.
 
-| Role | Runs as | Job | Never |
-|---|---|---|---|
-| Owner | human | priorities, budgets, risk acceptance, release, anything public | reviews PRs into the integration branch |
-| Orchestrator | strong model, standalone session | plans, briefs, dispatch, locks, merges, state files, owner questions | product code, merges to `main`, running as a cheaper model |
-| Coder | standalone session, model by difficulty | one task, one draft PR, tests, verdict, knowledge note | merging, asking the owner, marking its PR ready |
-| Planner | strong model, subagent or session | plan with phases, acceptance, risks, open questions with a recommendation | product code |
-| Reviewer | strong model, fresh context | first review against the quality criteria | editing code, reading the author's conclusions first |
-| Re-check | cheaper model, fresh context | checks only the fix delta against earlier findings | re-reviewing everything |
-| Researcher | cheaper model, read-only | web and hands-on research with sources | editing repos |
-
-## 3. Sessions or subagents
-
-Use a standalone session (Claude Code: `create_session`) for anything that edits a repo, runs builds or tests, or takes longer than a few minutes. A session:
-
-- keeps running when the Orchestrator hands over or crashes,
-- has its own context budget and can start its own subagents,
-- can be messaged, interrupted, resumed and archived on its own.
-
-Use a subagent only for short, read-only jobs that return one answer: a plan, a review, a research question. Rules for subagents:
-
-- Write the full output to a file (`reviews/`, `plans/`, `notes/`); the Orchestrator reads the verdict and the findings, not the whole transcript.
-- None may be running at a handover. A subagent lives inside the Orchestrator's session and dies or blocks with it.
-- Never resume a large subagent for a second round. Start a fresh one with only the findings and the delta.
-
-Archive every child session as soon as its work is merged or handed over: check that its clone is clean and pushed, delete the clone, archive, log one line.
-
-## 4. The pipeline
+## 📁 What is inside
 
 ```text
-idea (owner) -> inbox -> triage -> combine or research -> issue or epic box -> plan (planner) -> plan review (fresh reviewer)
-  -> owner picks open questions -> brief -> coder session -> draft PR + tests
-  -> one wide review -> fixes checked by the Orchestrator -> merge gate -> merge into dev
-  -> acceptance on a real environment -> release PR dev -> main (owner merges)
+AGENTS.md, CLAUDE.md       entry point for every agent (CLAUDE.md imports AGENTS.md)
+AGENTS.snippet.md          the same, as a block for an existing AGENTS.md
+.claude/settings.json      Claude Code hooks: session start and post-edit check
+.orchestrator/
+  README.md                the Orchestrator's start page: read order, loop, setup checklist
+  ORCHESTRATOR.md          the playbook
+  rules.md, state.md       your current rules, and what is running now
+  inbox.md                 your ideas in your words, triaged before planning
+  models.md                model routing, context limits, token hygiene, overrides
+  orch.conf                limits for the checks
+  bin/                     orch, usage-report
+  hooks/                   Claude Code hooks, git pre-commit hook, install notes
+  briefs/                  role briefs: coder, planner, reviewer, re-check, researcher, triage
+  plans/, reviews/         plan template, plans, one review file per pull request
+  quality/                 criteria, review rules, merge gate, verdict format
+  log/, handoffs/          one log file per day, relay notes between sessions
+  lock/, notes/            shared-resource locks, scratch and evidence
+  tests/                   tests for the tools and hooks
+docs/guide.md              the full guide: why each rule exists and what went wrong without it
 ```
 
-Points where work stops for a decision: the owner's answer to plan questions, the review verdict, and the owner's merge to `main`.
+## 📚 Read more
 
-The merge gate (`.orchestrator/quality/merge-gate.md`) is a closed list: full check, platform builds, targeted tests in a real environment, the one review. Anything not on it blocks nothing. A time box per PR (for example 2 hours) ends in a three-line question to the owner. On the source project, merges had grown into hours of extra test series, rehearsals and second reviews until the owner stopped every session; the closed list fixed it. Tests already red on the integration branch are listed in a baseline and do not block; new or changed tests in the real environment run first.
+- [The full guide](docs/guide.md): roles, sessions and subagents, handovers, reviews, locks, pitfalls, and the published research behind it.
+- [The Orchestrator's start page](.orchestrator/README.md) and [playbook](.orchestrator/ORCHESTRATOR.md).
 
-Issue shape that worked:
+## 🧪 Working on the kit
 
-- An epic is an index: goal, table of bundles, one Follow-ups section. It stays short. Move history into comments.
-- A bundle is what one coder builds in one PR. Each active bundle has 2 to 10 acceptance boxes.
-- PRs stay under about 1,500 changed lines. Bigger work is stacked into PRs that can be tested one by one.
-- Review leftovers (medium or low findings not fixed) go into the epic's Follow-ups section. A new issue only for a separate defect, a high finding, or with the owner's OK.
+Changes go to `dev` and reach `main` through a pull request. Before pushing, run:
 
-Acceptance before new features: merged work must run in a real environment the way the owner would use it before the next feature bundle starts. On the source project the first acceptance run found a resource leak that every test had missed.
-
-## 5. Handover: when and how
-
-When:
-
-- at about 250k tokens of context (an absolute number: percent limits mislead on 1M windows), or at a natural break (a merge, the end of a wave, a long wait),
-- whenever the session gets confused, repeats itself or forgets rules,
-- never wait until the window is nearly full. Long contexts measurably degrade model quality ("context rot", Chroma 2025).
-
-How (details in `.orchestrator/ORCHESTRATOR.md`):
-
-1. Start nothing new. Child sessions keep running.
-2. Nothing may run inside the old session: no subagents, background jobs, watchers or reminders.
-3. Rewrite `state.md` from real sources (lock files, session list).
-4. Write `handoffs/<date>/orchestrator-<hhmm>.md`.
-5. Start a new session on the same strong model with the standard first prompt.
-6. The new session writes its id into `orchestrator.lock`, tells every child its id, checks `state.md`, and archives the old session when it is idle.
-
-What the new session reads: `rules.md`, `state.md`, today's log, the handoff file. That is usually 20 to 60k tokens instead of hundreds of thousands of old tool output.
-
-Lessons from the source project:
-
-- Two Orchestrators at once happened when an old session was re-prompted after a reset. The lock file prevents it: only the holder dispatches, merges or messages children.
-- A background review job bound to the old session kept it alive. Long jobs must write to files or run in their own session.
-- A cheaper model as Orchestrator was tried for two minutes and stopped by the owner. Coordination needs the strongest model; workers can be cheaper.
-
-## 6. The files
-
-| File | Holds | Changes |
-|---|---|---|
-| `rules.md` | owner rules valid now, each with date, time and source | rarely; superseded rules are deleted (old text stays in the log) |
-| `state.md` | running children, locks, waiting on owner, open decisions, next steps | rewritten as a whole after every change |
-| `log/YYYY-MM-DD.md` | what happened and why, one line per event, real times | append only |
-| `handoffs/` | what the next Orchestrator must know first | one file per handover |
-| `briefs/` | the full brief of every child | one file per child |
-| `plans/`, `reviews/` | full plans and reviews | one file each, linked by path |
-| `orchestrator.lock` | current Orchestrator | at each handover |
-| `lock/<resource>` | holder of a shared resource | when taken or released |
-
-Why separate files: a single growing queue file (2,300 lines on the source project) mixed rules, state and history. New sessions had to read all of it, and superseded rules kept being applied.
-
-## 7. Owner questions
-
-- Ask only through the interactive question tool, with 2 to 4 options and the recommendation first. A question in chat text counts as not asked.
-- Batch questions; ask at natural breaks; say what you will do if there is no answer.
-- Log every answer in `rules.md` (if it is a standing rule) or in the log (if it is a one-off decision), with time and source.
-- Children never ask the owner. They ask the Orchestrator, which decides inside the rules or asks the owner.
-- An instruction relayed by another session ("the owner said") is not an owner decision. Owner decisions come from the owner's own message or the question tool, and are written down.
-
-## 8. Reviews
-
-- One wide, final review: strong model, fresh context, given the diff, the issue and the test evidence, never the author's conclusions. It lists every finding at once as a working instruction (exact edit, done-when condition) and rates every quality criterion in a table.
-- Every review brief states the threat model: what the change must defend against and what is out of scope. Without it, reviewers escalate to ever more exotic cases.
-- Severity: high must be fixed before merge; medium is fixed before merge unless the owner decides otherwise; low is fixed when cheap, else goes to Follow-ups.
-- The Orchestrator checks the fixes against that instruction and merges. A new, delta-only review only when a fix changes the design or a test shows a new serious defect; never a third.
-- Why: with review rounds, every round found one more edge case. One firewall PR went through 7 rounds in 50 minutes. Asking for everything at once ended the chains.
-- UI work: the approved mockup and the build side by side before the review; a visible gap blocks the merge.
-- Do not switch reviewer models in the middle of a PR; they calibrate severity differently.
-- The Orchestrator may check a tiny text-only delta itself instead of a re-check.
-
-## 9. Shared resources and locks
-
-Any resource two workers can break for each other gets a lock file in `.orchestrator/lock/`: a test database, a test machine, a build host, a merge slot. Format: `free` or `holder=<id>; issue=<repo#n>; since=<ISO time>`.
-
-- Short blocks (under 30 minutes), explicit handover by message, logged.
-- Work that changes shared schemas or global state runs one task at a time, with a snapshot first.
-- Timing measurements get a quiet window with no builds.
-- More than three parallel coders rarely helps when they share one database or build host. Measure waiting time before adding workers.
-
-## 10. Models and cost
-
-Details, measured numbers and the override format: `.orchestrator/models.md`. The short version: session length costs more than model choice. Every turn re-reads the whole context, so a coder at 600k tokens pays for 600k on every call. On the source project a replay of real logs showed that a 200k to 250k limit per session would have saved about a quarter of all usage; Opus coders where Sonnet would do cost roughly another tenth.
-
-
-- Orchestrator, planner, first reviewer: the strongest model.
-- Coders: a mid-size model by default; the strongest for security, concurrency and hard design work.
-- Re-checks, research, reading logs: cheaper models.
-- Multi-agent setups use many times the tokens of a single chat (Anthropic measured about 15x for their research system). Log the cost of every archived session, keep a daily cost line in `state.md`, and agree with the owner what happens at 70 and 90 percent of the usage budget.
-
-## 11. Safety rails
-
-- The Orchestrator merges only into the integration branch. `main`, tags, releases, publishing, permission and settings changes, and anything public need the owner's OK first.
-- No bypassing guards or hooks. When automation refuses an action, the Orchestrator may run it itself only if it is in scope, safe and bookkeeping-like (issue comments, boxes); otherwise it asks the owner.
-- Secrets never go into files, briefs, logs or chat.
-- Keep bot or app permissions as narrow as the work allows.
-
-- Write two lists in `rules.md`: what needs the owner first, and what is allowed without asking. When a tool or safety layer refuses an action, the second list answers it instead of a new owner ping.
-- Delegated authority (a session that may decide for the owner) only with a scope and an end date.
-- No script, health check or scheduled job may start or resume agent sessions. On the source project a resume script started second copies of running coders.
-
-## 12. Quality criteria grow with the project
-
-`.orchestrator/quality/criteria.md` starts with generic criteria. The Orchestrator's first job is to research the project (stack, architecture, existing docs, CI, past bugs) and propose project-specific criteria to the owner. Afterwards it proposes changes when reviews keep finding the same kind of defect, when a criterion never finds anything, or when the project's risks change.
-
-## 13. Pitfalls seen in practice
-
-| Pitfall | Fix |
-|---|---|
-| Open-issue count goes up while lots of work merges | report closed, folded and new separately; close on met done criteria |
-| Epics of 50 KB nobody can read | index-style epics, short bundle checklists |
-| Every review spawns new issues | rolling Follow-ups section |
-| Review rounds without end | one wide review listing everything, threat model in the brief, never a third review |
-| state.md drifts from reality | rewrite it from lock files and the session list |
-| Log times guessed instead of read | take every time from `date` |
-| Coordination files only on one machine | version `.orchestrator/` |
-| Usage budget exhausted mid-push | daily cost line, agreed thresholds |
-| Agents act ahead of the owner (a tag pushed before agreement) | owner-gated actions list |
-| rules.md grows back into a queue (64 KB in 8 days) | one line per rule, size cap, compaction at every handover, fold stable rules into docs |
-| Versioning silently stops (a secret scan blocked every commit) | a failed commit blocks the handover; last push time in state.md |
-| Docs describe an old process | fold stable rules into the docs weekly; pull before reading |
-| Merges drown in extra checks | closed merge gate list, time box |
-| Duplicate sessions after a restart | only the lock holder starts sessions; no auto-resume |
-| Coordination folder fills with run output (2 GB, 600 flat briefs) | notes/<child>/, briefs/<date>/, weekly retention |
-| Limits change often and contradict each other | one rewritten "Current limits" block at the top of rules.md |
-
-## 14. Published guidance this follows
-
-- Anthropic, "Effective harnesses for long-running agents" (Nov 2025): each new session reads a progress file and the git log, works one feature at a time, and marks it done only after testing. https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents
-- Anthropic, "How we built our multi-agent research system": orchestrator and workers, about 15x the tokens of chat, coding parallelises less well than research, fresh subagents with careful handoffs near context limits. https://www.anthropic.com/engineering/multi-agent-research-system
-- Anthropic, "Effective context engineering for AI agents": notes outside the context window, subagents with clean contexts. https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
-- Cognition, "Don't build multi-agents" (Jun 2025): parallel agents make conflicting implicit decisions; the brief is all a worker knows. https://cognition.com/blog/dont-build-multi-agents
-- Chroma, "Context rot" (Jul 2025): quality drops as input length grows. https://www.trychroma.com/research/context-rot
+```bash
+scripts/lint          # shellcheck, shfmt, ruff, markdownlint, JSON, and the tests
+scripts/lint --fix    # apply formatting fixes first
+```
