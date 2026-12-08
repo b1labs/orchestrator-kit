@@ -62,7 +62,7 @@ Acceptance before new features: merged work must run in a real environment the w
 
 When:
 
-- at about 250k tokens of context (an absolute number: percent limits mislead on 1M windows), or at a natural break (a merge, the end of a wave, a long wait),
+- at about 300k tokens of context (an absolute number: percent limits mislead on 1M windows; a fresh session starts near 100k), or at a natural break (a merge, the end of a wave, a long wait),
 - whenever the session gets confused, repeats itself or forgets rules,
 - never wait until the window is nearly full. Long contexts measurably degrade model quality ("context rot", Chroma 2025).
 
@@ -128,7 +128,7 @@ Any resource two workers can break for each other gets a lock file in `.orchestr
 
 ## 10. Models and cost
 
-Session length costs more than model choice. Every turn re-reads the whole context, so a coder at 600k tokens pays for 600k on every call. On the source project a replay of real logs showed that a 200k to 250k limit per session would have saved about a quarter of all usage, and Opus coders where Sonnet would do cost roughly another tenth. Details, measured numbers and the override format are in [`models.md`](../.orchestrator/models.md).
+Session length costs more than model choice. Every turn re-reads the whole context, so a coder at 600k tokens pays for 600k on every call. On the source project a replay of real logs showed that a limit of about 300k per session (a fresh one starts near 100k) would have saved about a fifth of all usage, and Opus coders where Sonnet would do cost roughly another tenth. Details, measured numbers and the override format are in [`models.md`](../.orchestrator/models.md).
 
 - Orchestrator, planner, plan review: the strongest model.
 - Coders: Sonnet by default; Opus for security, concurrency and hard design work, or after Sonnet failed twice.

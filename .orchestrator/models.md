@@ -30,13 +30,17 @@ Notes:
 
 Percent limits mislead on large windows: 50 percent of a 1M window is 500k tokens per turn.
 
+A session does not start empty. System prompt, tools and CLAUDE.md come to about 60k tokens before the first word; reading the brief, rules, handoff and docs adds another 30 to 40k. So a fresh session works from about 100k. The limit is that start plus about 200k of working room:
+
 | Session | Hand over or end at |
 |---|---|
-| Orchestrator | about 250k, or at a natural break |
-| Coder, executor | about 200k; one PR per session, the session ends at merge |
+| Orchestrator | about 300k, or at a natural break |
+| Coder, executor | about 300k; one PR per session, the session ends at merge |
 | Reviewer, planner, analyst | one result per session; no second task |
 
-On the source project coders ran to 650k to 960k. A replay of their real token logs showed a 200k to 250k limit would have cut about a quarter of the whole spend, after paying for the extra handovers.
+On the source project coders ran to 650k to 960k. A replay of their real token logs, with a 100k start for every fresh session and the handover cost included, showed savings of about 18 to 19 percent for limits between 250k and 300k, and less above that (14 percent at 400k). Lower limits do not save more, because each handover pays the start again.
+
+Keep the start small: every token in CLAUDE.md, AGENTS.md, rules.md and the brief is paid again on every turn of every session. A rules.md of 64 KB is about 16k tokens in each of them.
 
 Long waits (a full check, a lock, an owner answer): when a large session would sit idle for more than about 30 minutes, write a handoff and end it. After the cache expires, the next turn rewrites the whole context at 2x.
 

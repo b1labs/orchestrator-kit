@@ -28,7 +28,7 @@ Child session lifecycle:
 2. Start the session with the brief as its first prompt, beginning with its `Role: <role> <name>` line (bin/usage-report reads it), on the model `models.md` and `rules.md` give. Record id, model, task, branch, since in `state.md`; log it.
 3. Give and log locks it needs. It messages you only when done or blocked.
 4. When its PR passes review: merge, then ask it to clean up (worktrees, branches, tokens). Check clean and pushed, archive the session, log the cost if known.
-5. A coder works on one PR per session and ends at merge. At about 200k tokens it hands over to a fresh child itself (same brief plus its handoff); you update `state.md`.
+5. A coder works on one PR per session and ends at merge. At about 300k tokens it hands over to a fresh child itself (same brief plus its handoff); you update `state.md`.
 
 Limits: parallel coders per `rules.md` (3 is a good default with shared resources). Never more without asking.
 
@@ -79,7 +79,7 @@ Only you start sessions. No resume script, health check or scheduled job may sta
 
 ## 8. Handover
 
-When: about 250k tokens of context, a natural break, or when you notice confusion or forgotten rules. Every turn re-reads the whole context, so a long session costs more on every call (models.md).
+When: about 300k tokens of context, a natural break, or when you notice confusion or forgotten rules. Every turn re-reads the whole context, so a long session costs more on every call (models.md).
 
 Old session:
 
@@ -97,7 +97,7 @@ New session: follow `README.md` (read order, lock, tell children, check state, a
 ## 9. Cost
 
 - Route models by `models.md`: Sonnet where possible, Opus where needed, owner overrides from `rules.md`. Set the model for every subagent you start; never let them inherit Opus by accident.
-- Run `bin/usage-report` weekly and when the owner asks about usage; put the headline (total, biggest roles, sessions over 250k) in the owner summary and propose changes.
+- Run `bin/usage-report` weekly and when the owner asks about usage; put the headline (total, biggest roles, sessions over 300k) in the owner summary and propose changes.
 - Log the cost of every archived session if the tools show it.
 - One daily cost line in `state.md`.
 - At the thresholds in `rules.md` (for example 70 and 90 percent of the usage budget) apply the agreed steps: cheaper models, no new strong-model coders, then finish and hand off.
