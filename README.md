@@ -178,3 +178,7 @@ Changes go to `dev` and reach `main` through a pull request. Before pushing, run
 scripts/lint          # shellcheck, shfmt, ruff, markdownlint, JSON, and the tests
 scripts/lint --fix    # apply formatting fixes first
 ```
+
+## 📄 License
+
+[MIT](LICENSE): free to use, change and share, also commercially. Keep the license notice.
