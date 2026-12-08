@@ -4,7 +4,7 @@
 # Usage:
 #   orch [--dir <path>] <command> [options]
 #   orch check [--brief|--strict] [--no-git]   report problems; --brief: WARN only, silent if clean; --strict: exit 1 on WARN
-#   orch status                                lock holder, brief check, inbox items to triage, today's log lines
+#   orch status                                lock holder, brief check, inbox items to triage, roadmap rows in Next, today's log lines
 #   orch compact rules                         read-only input for a compaction subagent
 #   orch log "<text>"                          append "- HH:MM <text>" to log/<today>.md
 #   orch lock show [<resource>]                show orchestrator.lock and lock/ files, or one resource
@@ -30,7 +30,9 @@ HANDOFF_MAX_BYTES=8192
 RULE_MAX_CHARS=300
 NOTES_MAX_AGE_DAYS=7
 COMMIT_MAX_AGE_HOURS=24
-ROOT_ALLOW="README.md ORCHESTRATOR.md rules.md state.md orchestrator.lock ideas.md models.md inbox.md orch.conf .gitignore bin hooks tests log handoffs briefs plans reviews quality lock notes"
+ROADMAP_MAX_LINES=100
+ROADMAP_EVENTS='Started coder|Merged'
+ROOT_ALLOW="README.md ORCHESTRATOR.md rules.md state.md orchestrator.lock ideas.md models.md inbox.md roadmap.md orch.conf .gitignore bin hooks tests log handoffs briefs plans reviews quality lock notes"
 NOTES_KEEP="README.md red-baseline.md .gitkeep"
 SECTION_MAX_LINES=15
 
@@ -241,6 +243,53 @@ check_inbox() {
   return 0
 }
 
+# ---- roadmap ----
+# Table rows of roadmap.md as "<section>|<row text>", without header, separator and placeholder rows
+# (placeholders start with "<" in the first cell).
+roadmap_rows() {
+  local f="$DIR/roadmap.md"
+  [[ -f "$f" ]] || return 0
+  awk '
+    /^```/ { fence = !fence; next }
+    fence { next }
+    /^## / { sec = substr($0, 4); next }
+    /^\|/ {
+      cell = $0; sub(/^\|[ \t]*/, "", cell); sub(/[ \t]*\|.*/, "", cell)
+      if (cell == "#" || cell ~ /^[-: ]+$/ || cell ~ /^</) next
+      print sec "|" $0
+    }
+  ' "$f"
+}
+
+check_roadmap() {
+  local f="$DIR/roadmap.md" n lf last upd ud ut ev
+  [[ -f "$f" ]] || return 0
+  n=$(($(wc -l <"$f")))
+  ((n > ROADMAP_MAX_LINES)) && add WARN "roadmap.md has $n lines (limit $ROADMAP_MAX_LINES): delete finished rows, shorten notes"
+  if roadmap_rows | cut -d'|' -f2- | grep -qiE '(^|[^[:alnum:]])(done|merged)([^[:alnum:]]|$)'; then
+    add WARN "roadmap.md has a row marked done or merged: finished work belongs in the log only; delete the row"
+  fi
+  # Stale: a dispatch or merge today is newer than the roadmap's "Last update:" time.
+  lf="$DIR/log/$(today).md"
+  [[ -f "$lf" ]] || return 0
+  last="$(grep -E '^- [0-9]{2}:[0-9]{2} ' "$lf" | grep -E "$ROADMAP_EVENTS" | cut -c3-7 | sort | tail -n1)" || true
+  [[ -n "$last" ]] || return 0
+  upd="$(grep -E '^Last update:' "$f" | head -n1)" || true
+  ud=""
+  ut=""
+  if [[ "$upd" =~ ([0-9]{4}-[0-9]{2}-[0-9]{2})[[:space:]]+([0-9]{2}:[0-9]{2}) ]]; then
+    ud="${BASH_REMATCH[1]}"
+    ut="${BASH_REMATCH[2]}"
+  fi
+  ev="a dispatch or merge at $last"
+  if [[ "$ud" != "$(today)" ]]; then
+    add WARN "roadmap.md has no 'Last update:' for today but the log shows $ev: edit the changed rows"
+  elif [[ "$ut" < "$last" ]]; then
+    add WARN "roadmap.md is stale (last update $ut, log shows $ev): edit the changed rows"
+  fi
+  return 0
+}
+
 # Fills FINDINGS. $1 = "git" or "nogit".
 run_checks() {
   FINDINGS=()
@@ -250,6 +299,7 @@ run_checks() {
   [[ "${1:-git}" == git ]] && check_git
   check_locks
   check_inbox
+  check_roadmap
   return 0
 }
 
@@ -303,6 +353,11 @@ cmd_status() {
   logn=0
   [[ -f "$lf" ]] && logn="$(grep -c '^- ' "$lf" || true)"
   echo "log: $logn line(s) today"
+  if [[ -f "$DIR/roadmap.md" ]]; then
+    echo "roadmap: $(($(roadmap_rows | grep -c '^Next|' || true))) rows in Next"
+  else
+    echo "roadmap: no roadmap"
+  fi
 }
 
 # ---- compact ----

@@ -1,6 +1,6 @@
 # Role: Triage (read-only, cheaper model)
 
-Reads new inbox items and proposes how to handle them. It decides nothing. The Orchestrator applies the proposals to `inbox.md`.
+Reads new inbox items and proposes how to handle them. It decides nothing. The Orchestrator applies the proposals to `inbox.md`. Triaged items then land in `roadmap.md` as rows.
 
 ```text
 Role: Triage for Orchestrator <session id>. Read-only.

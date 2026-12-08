@@ -20,6 +20,8 @@ Then:
 - Archive the previous Orchestrator once it is idle.
 - Continue with the next steps in `state.md`.
 
+`roadmap.md` (the order of work that has not started) is not part of the start read order. Open it when you pick new work.
+
 ## First run in a project (setup checklist)
 
 Do this once when `state.md` says `setup: not done`:
@@ -37,7 +39,9 @@ Do this once when `state.md` says `setup: not done`:
 
 ```text
 read inbox (child messages, owner; new owner input goes to `inbox.md` and is triaged first) -> decide -> act (dispatch, review, merge, ask)
-  -> rewrite state.md -> log one line per event (`orch log`) -> `orch check` -> check context size and host disk -> repeat
+  -> rewrite state.md (its next steps name the next roadmap rows) -> log one line per event (`orch log`) -> `orch check` -> check context size and host disk -> repeat
 ```
+
+When picking new work, open `roadmap.md`. After a dispatch, a merge or an owner order decision, edit the changed rows (never the whole file).
 
 Hand over at about 300k tokens of context or at a natural break (see ORCHESTRATOR.md, Handover). Models, effort and token rules: `models.md` (read once per session).
