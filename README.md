@@ -55,23 +55,57 @@ Work stops in three places until someone decides: your answers to the plan quest
 
 Sonnet where possible, Opus where needed. Your rules override any of this at any time, also just for a few days. Details in [`models.md`](.orchestrator/models.md).
 
-## 🚀 Install
+## 🚀 Quick start
+
+Open Claude Code in the root of your project (the repository, or the folder that holds several repositories) and paste this prompt:
+
+```text
+Set up the Orchestrator kit from https://github.com/b1labs/orchestrator-kit in this workspace.
+
+1. Clone the kit into a temporary folder outside this workspace. Read its README.md,
+   docs/guide.md and .orchestrator/README.md.
+2. Study this workspace before changing anything: one repository or several, default and
+   integration branches, existing AGENTS.md, CLAUDE.md and .claude/settings.json, the stack,
+   CI, and the build and test commands. Show me what you found and exactly what you plan to
+   copy, merge or skip, and wait for my OK.
+3. Copy .orchestrator/ to the workspace root. Merge instead of overwriting:
+   - no AGENTS.md: copy the kit's AGENTS.md; otherwise paste AGENTS.snippet.md at its top,
+   - no CLAUDE.md: copy the kit's; otherwise make sure it imports @AGENTS.md,
+   - no .claude/settings.json: copy the kit's; otherwise merge the "hooks" block from
+     .orchestrator/hooks/claude-settings.example.json.
+4. Fill in the project section of AGENTS.md in two or three lines.
+5. Run .orchestrator/bin/orch setup and .orchestrator/tests/run.sh and show me the results.
+6. Do not commit, push or start other sessions. Delete the temporary clone. Finish with a
+   short list of what changed and what I need to decide.
+```
+
+Then start a fresh session and say:
+
+```text
+You are the Orchestrator. Read .orchestrator/README.md and start.
+```
+
+Its first job is a setup checklist. It reads your project, drafts quality criteria and a merge gate for your stack, proposes the first rules, and asks you everything in one batch of questions with recommendations. From then on you just talk to it.
+
+Keep `.orchestrator/` in git (a private repository, or the project repository if that is private). The Orchestrator commits and pushes it at every handover. On the source project the whole memory once lived on one machine without git; avoid that first.
+
+<details>
+<summary>Manual install</summary>
 
 New project:
 
 1. Copy `AGENTS.md`, `CLAUDE.md`, `.claude/` and `.orchestrator/` into the root of your workspace.
-2. Fill in the project section of `AGENTS.md` (two or three lines).
-3. Start one Claude Code session and say: "You are the Orchestrator. Read .orchestrator/README.md and start."
+2. Fill in the project section of `AGENTS.md`.
+3. Run `.orchestrator/bin/orch setup`.
 
 Existing project:
 
-1. Keep your `AGENTS.md` and paste [`AGENTS.snippet.md`](AGENTS.snippet.md) at the top.
-2. Copy `.orchestrator/` next to your repositories (or into the single repo). If you already have `.claude/settings.json`, the Orchestrator merges the kit's hooks into it.
-3. Start the Orchestrator as above.
+1. Keep your `AGENTS.md` and paste [`AGENTS.snippet.md`](AGENTS.snippet.md) at the top. Make sure `CLAUDE.md` imports `@AGENTS.md`.
+2. Copy `.orchestrator/` next to your repositories (or into the single repository).
+3. Merge the `hooks` block of `.orchestrator/hooks/claude-settings.example.json` into your `.claude/settings.json`, or copy the kit's file if you have none.
+4. Run `.orchestrator/bin/orch setup`.
 
-Its first job is a setup checklist: it reads your project, drafts quality criteria and a merge gate for your stack, proposes the first rules and asks you in one batch of questions. It also runs `orch setup`, which registers the hooks.
-
-Keep `.orchestrator/` in git (a private repo, or the project repo if that is private). On the source project the whole memory once lived on a single machine without git. Avoid that first.
+</details>
 
 ## 🧰 Tools the Orchestrator uses
 
