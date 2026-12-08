@@ -12,6 +12,7 @@
 #   orch lock release <resource> --holder <id> [--dry-run]
 #   orch clean [--dry-run]                     delete old notes/ entries that nothing references
 #   orch handover [--dry-run]                  strict check, then commit and push .orchestrator
+#   orch setup [--dry-run]                     register the git pre-commit hook and the Claude Code hooks (run once)
 #
 # Options:
 #   --dir <path>   use another .orchestrator folder (env: ORCH_DIR); default: the folder above bin/
@@ -51,8 +52,15 @@ cmd_usage() {
   echo "Options: --dir <path> (before the command), --help"
 }
 
-die() { echo "orch: $*" >&2; exit "${2:-1}"; }
-usage_error() { echo "orch: $*" >&2; echo "Try: orch --help" >&2; exit 2; }
+die() {
+  echo "orch: $*" >&2
+  exit "${2:-1}"
+}
+usage_error() {
+  echo "orch: $*" >&2
+  echo "Try: orch --help" >&2
+  exit 2
+}
 
 load_conf() {
   if [[ -f "$DIR/orch.conf" ]]; then
@@ -74,14 +82,18 @@ first_line() {
 
 # ---- log ----
 log_line() {
-  local f="$DIR/log/$(today).md"
+  local f
+  f="$DIR/log/$(today).md"
   mkdir -p "$DIR/log"
-  [[ -f "$f" ]] || printf '# Log %s\n\n' "$(today)" > "$f"
-  printf -- '- %s %s\n' "$(date +%H:%M)" "$1" >> "$f"
+  [[ -f "$f" ]] || printf '# Log %s\n\n' "$(today)" >"$f"
+  printf -- '- %s %s\n' "$(date +%H:%M)" "$1" >>"$f"
 }
 
 cmd_log() {
-  [[ "${1:-}" == "--help" ]] && { cmd_usage log; return 0; }
+  [[ "${1:-}" == "--help" ]] && {
+    cmd_usage log
+    return 0
+  }
   [[ $# -eq 1 && -n "$1" ]] || usage_error 'log needs exactly one text argument'
   log_line "$1"
 }
@@ -120,13 +132,13 @@ add() { FINDINGS+=("$1 $2"); }
 check_sizes() {
   local n
   if [[ -f "$DIR/rules.md" ]]; then
-    n=$(wc -l < "$DIR/rules.md")
+    n=$(wc -l <"$DIR/rules.md")
     ((n > RULES_MAX_LINES)) && add WARN "rules.md has $n lines (limit $RULES_MAX_LINES): compact it"
   else
     add WARN "rules.md is missing"
   fi
   if [[ -f "$DIR/state.md" ]]; then
-    n=$(wc -l < "$DIR/state.md")
+    n=$(wc -l <"$DIR/state.md")
     ((n > STATE_MAX_LINES)) && add WARN "state.md has $n lines (limit $STATE_MAX_LINES): rewrite it shorter"
   else
     add WARN "state.md is missing"
@@ -155,7 +167,7 @@ check_rules_lines() {
       nlong=$((nlong + 1))
       ((nlong <= 5)) && long+=("$ln")
     fi
-  done < "$f"
+  done <"$f"
   # One aggregated finding: a long rules.md would otherwise bury every other warning.
   ((nlong > 0)) && add WARN "rules.md: $nlong rule line(s) over $RULE_MAX_CHARS chars (first: ${long[*]}); see: orch compact rules"
   return 0
@@ -223,7 +235,7 @@ check_inbox() {
     if [[ "$st" == new || -z "$st" ]]; then
       add INFO "inbox $id waits for triage"
     else
-      add WARN "inbox $id ($st) is missing triage fields:$(printf ' %s' $miss)"
+      add WARN "inbox $id ($st) is missing triage fields: ${miss}"
     fi
   done < <(inbox_waiting)
   return 0
@@ -248,7 +260,10 @@ cmd_check() {
       --brief) brief=1 ;;
       --strict) strict=1 ;;
       --no-git) git=nogit ;;
-      --help) cmd_usage check; return 0 ;;
+      --help)
+        cmd_usage check
+        return 0
+        ;;
       *) usage_error "check: unknown option '$a'" ;;
     esac
   done
@@ -273,7 +288,10 @@ cmd_check() {
 }
 
 cmd_status() {
-  [[ "${1:-}" == "--help" ]] && { cmd_usage status; return 0; }
+  [[ "${1:-}" == "--help" ]] && {
+    cmd_usage status
+    return 0
+  }
   local waiting logn lf
   echo "orchestrator.lock: $(first_line "$DIR/orchestrator.lock")"
   cmd_check --brief
@@ -287,12 +305,15 @@ cmd_status() {
 
 # ---- compact ----
 cmd_compact() {
-  [[ "${1:-}" == "--help" ]] && { cmd_usage compact; return 0; }
+  [[ "${1:-}" == "--help" ]] && {
+    cmd_usage compact
+    return 0
+  }
   [[ "${1:-}" == rules && $# -eq 1 ]] || usage_error 'compact: only "compact rules" exists'
   local f="$DIR/rules.md" total now
   [[ -f "$f" ]] || die "rules.md not found in $DIR"
   now="$(today)"
-  total=$(wc -l < "$f")
+  total=$(wc -l <"$f")
   echo "# Compaction input for rules.md (read-only, nothing changed)"
   echo "Total lines: $total (limit $RULES_MAX_LINES)"
   echo
@@ -328,18 +349,33 @@ cmd_lock() {
   [[ $# -gt 0 ]] && shift
   local res="" holder="" issue="" dry=0
   case "$sub" in
-    --help | "") cmd_usage lock; [[ -z "$sub" ]] && return 2; return 0 ;;
+    --help | "")
+      cmd_usage lock
+      [[ -z "$sub" ]] && return 2
+      return 0
+      ;;
     show | take | release) ;;
     *) usage_error "lock: unknown subcommand '$sub'" ;;
   esac
   while (($#)); do
     case "$1" in
-      --holder) holder="${2:-}"; shift ;;
-      --issue) issue="${2:-}"; shift ;;
+      --holder)
+        holder="${2:-}"
+        shift
+        ;;
+      --issue)
+        issue="${2:-}"
+        shift
+        ;;
       --dry-run) dry=1 ;;
-      --help) cmd_usage lock; return 0 ;;
+      --help)
+        cmd_usage lock
+        return 0
+        ;;
       -*) usage_error "lock: unknown option '$1'" ;;
-      *) [[ -z "$res" ]] && res="$1" || usage_error "lock: unexpected argument '$1'" ;;
+      *)
+        if [[ -z "$res" ]]; then res="$1"; else usage_error "lock: unexpected argument '$1'"; fi
+        ;;
     esac
     shift
   done
@@ -364,10 +400,14 @@ cmd_lock() {
       if [[ -n "$cur" && "$cur" != free && "$cur" != "holder=$holder;"* ]]; then
         die "lock '$res' is held: $cur"
       fi
-      local new="holder=$holder; issue=$issue; since=$(date -Iseconds)"
-      if ((dry)); then echo "would write lock/$res: $new"; return 0; fi
+      local new
+      new="holder=$holder; issue=$issue; since=$(date -Iseconds)"
+      if ((dry)); then
+        echo "would write lock/$res: $new"
+        return 0
+      fi
       mkdir -p "$DIR/lock"
-      echo "$new" > "$f"
+      echo "$new" >"$f"
       log_line "Lock $res taken by $holder ($issue)."
       echo "lock/$res: $new"
       ;;
@@ -377,8 +417,11 @@ cmd_lock() {
       f="$DIR/lock/$res"
       cur="$(first_line "$f")"
       [[ "$cur" == "holder=$holder;"* ]] || die "lock '$res' is not held by $holder (now: ${cur:-missing})"
-      if ((dry)); then echo "would write lock/$res: free"; return 0; fi
-      echo free > "$f"
+      if ((dry)); then
+        echo "would write lock/$res: free"
+        return 0
+      fi
+      echo free >"$f"
       log_line "Lock $res released by $holder."
       echo "lock/$res: free"
       ;;
@@ -391,12 +434,18 @@ cmd_clean() {
   for a in "$@"; do
     case "$a" in
       --dry-run) dry=1 ;;
-      --help) cmd_usage clean; return 0 ;;
+      --help)
+        cmd_usage clean
+        return 0
+        ;;
       *) usage_error "clean: unknown option '$a'" ;;
     esac
   done
   local notes="$DIR/notes" refs=() p name keep k removed=0 kept=0
-  [[ -d "$notes" ]] || { echo "no notes/ folder"; return 0; }
+  [[ -d "$notes" ]] || {
+    echo "no notes/ folder"
+    return 0
+  }
   for p in rules.md state.md inbox.md plans handoffs; do
     [[ -e "$DIR/$p" ]] && refs+=("$DIR/$p")
   done
@@ -434,14 +483,20 @@ cmd_clean() {
 }
 
 # ---- handover ----
-blocked() { echo "handover blocked: $*" >&2; exit 1; }
+blocked() {
+  echo "handover blocked: $*" >&2
+  exit 1
+}
 
 cmd_handover() {
   local dry=0 a
   for a in "$@"; do
     case "$a" in
       --dry-run) dry=1 ;;
-      --help) cmd_usage handover; return 0 ;;
+      --help)
+        cmd_usage handover
+        return 0
+        ;;
       *) usage_error "handover: unknown option '$a'" ;;
     esac
   done
@@ -466,34 +521,106 @@ cmd_handover() {
   fi
   git -C "$DIR" add -A -- "$DIR" || blocked "git add failed"
   if ! git -C "$DIR" diff --cached --quiet -- "$DIR"; then
-    out="$(git -C "$DIR" commit -m "$msg" 2>&1)" || { echo "$out" >&2; blocked "git commit failed (hook or secret scan?)"; }
+    out="$(git -C "$DIR" commit -m "$msg" 2>&1)" || {
+      echo "$out" >&2
+      blocked "git commit failed (hook or secret scan?)"
+    }
     echo "committed: $msg"
   else
     echo "nothing to commit"
   fi
   if git -C "$DIR" rev-parse --abbrev-ref '@{upstream}' >/dev/null 2>&1; then
-    out="$(git -C "$DIR" push 2>&1)" || { echo "$out" >&2; blocked "git push failed"; }
+    out="$(git -C "$DIR" push 2>&1)" || {
+      echo "$out" >&2
+      blocked "git push failed"
+    }
   else
     local remote
     remote="$(git -C "$DIR" remote | sed -n 1p)"
     [[ -n "$remote" ]] || blocked "no git remote to push to"
-    out="$(git -C "$DIR" push -u "$remote" HEAD 2>&1)" || { echo "$out" >&2; blocked "git push failed"; }
+    out="$(git -C "$DIR" push -u "$remote" HEAD 2>&1)" || {
+      echo "$out" >&2
+      blocked "git push failed"
+    }
   fi
   echo "pushed branch $branch"
+}
+
+# ---- setup ----
+cmd_setup() {
+  local dry=0 a
+  for a in "$@"; do
+    case "$a" in
+      --dry-run) dry=1 ;;
+      --help)
+        cmd_usage setup
+        return 0
+        ;;
+      *) usage_error "setup: unknown option '$a'" ;;
+    esac
+  done
+  local ws top want cur settings
+  ws="$(dirname "$DIR")"
+  if ((dry)); then echo "would run: chmod +x bin/* hooks/*.sh hooks/pre-commit"; else
+    chmod +x "$DIR"/bin/* "$DIR"/hooks/*.sh "$DIR/hooks/pre-commit"
+  fi
+
+  # Git: point core.hooksPath at the kit's hooks so the pre-commit hook is versioned with the repo.
+  if top="$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null)"; then
+    want="$(realpath --relative-to="$top" "$DIR/hooks")"
+    cur="$(git -C "$top" config --get core.hooksPath || true)"
+    if [[ "$cur" == "$want" ]]; then
+      echo "ok   git pre-commit hook already registered ($want)"
+    elif [[ -n "$cur" ]]; then
+      echo "WARN core.hooksPath is '$cur'; not changed. Call $want/pre-commit from your own pre-commit hook."
+    elif find "$top/.git/hooks" -maxdepth 1 -type f ! -name '*.sample' 2>/dev/null | grep -q .; then
+      echo "WARN $top/.git/hooks has own hooks; not changed. Call $want/pre-commit from your pre-commit hook."
+    elif ((dry)); then
+      echo "would run: git config core.hooksPath $want (in $top)"
+    else
+      git -C "$top" config core.hooksPath "$want"
+      echo "ok   git pre-commit hook registered (core.hooksPath=$want)"
+    fi
+  else
+    echo "INFO .orchestrator is not in a git repository; no git hook registered"
+  fi
+
+  # Claude Code: hooks live in the shared project settings next to .orchestrator.
+  settings="$ws/.claude/settings.json"
+  if [[ ! -f "$settings" ]]; then
+    if ((dry)); then echo "would create: $settings from hooks/claude-settings.example.json"; else
+      mkdir -p "$ws/.claude"
+      cp "$DIR/hooks/claude-settings.example.json" "$settings"
+      echo "ok   created $settings (session start and post-edit hooks)"
+    fi
+  elif grep -q 'orch status' "$settings" && grep -q 'post-edit.sh' "$settings"; then
+    echo "ok   Claude Code hooks present in $settings"
+  else
+    echo "WARN $settings exists without the kit hooks: merge the \"hooks\" block of hooks/claude-settings.example.json into it"
+  fi
+  return 0
 }
 
 # ---- main ----
 main() {
   while (($#)); do
     case "$1" in
-      --dir) [[ -n "${2:-}" ]] || usage_error '--dir needs a path'; DIR="$(cd "$2" && pwd)"; shift 2 ;;
+      --dir)
+        [[ -n "${2:-}" ]] || usage_error '--dir needs a path'
+        DIR="$(cd "$2" && pwd)"
+        shift 2
+        ;;
       *) break ;;
     esac
   done
   local cmd="${1:-}"
   [[ $# -gt 0 ]] && shift
   case "$cmd" in
-    "" | -h | --help | help) usage; [[ -z "$cmd" ]] && exit 2; exit 0 ;;
+    "" | -h | --help | help)
+      usage
+      [[ -z "$cmd" ]] && exit 2
+      exit 0
+      ;;
   esac
   [[ -d "$DIR" ]] || die "no such folder: $DIR"
   load_conf
@@ -505,6 +632,7 @@ main() {
     lock) cmd_lock "$@" ;;
     clean) cmd_clean "$@" ;;
     handover) cmd_handover "$@" ;;
+    setup) cmd_setup "$@" ;;
     *) usage_error "unknown command '$cmd'" ;;
   esac
 }

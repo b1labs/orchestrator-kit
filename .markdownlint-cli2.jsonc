@@ -1,0 +1,14 @@
+// Markdown lint for the kit (scripts/lint runs it).
+{
+  "config": {
+    // Prose is written one paragraph per line; tables and links make long lines normal.
+    "MD013": false,
+    // Placeholders such as <name> are plain text in templates.
+    "MD033": false,
+    // Tables are kept compact by hand.
+    "MD060": false,
+    // CLAUDE.md is a single @import line; the AGENTS snippet is pasted into another file.
+    "MD041": false
+  },
+  "ignores": ["node_modules/**", ".git/**"]
+}

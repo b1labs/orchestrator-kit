@@ -16,6 +16,7 @@ Cost is an API list-price equivalent (prices in PRICES below, per million tokens
 but the shares show where the usage goes. Roles come from the first line of a session's brief ("Role: Coder ...");
 subagents are reported as sub-<role>.
 """
+
 import argparse
 import collections
 import datetime
@@ -28,10 +29,10 @@ import sys
 # USD per million tokens; official pricing page, checked 2026-12-08:
 # https://platform.claude.com/docs/en/about-claude/pricing
 PRICES = {
-    "opus": dict(inp=4.0, w5m=5.0, w1h=8.0, read=0.20, out=20.0),
-    "sonnet": dict(inp=2.0, w5m=2.5, w1h=4.0, read=0.10, out=10.0),
-    "haiku": dict(inp=0.5, w5m=0.625, w1h=1.0, read=0.05, out=2.5),
-    "fable": dict(inp=8.0, w5m=10.0, w1h=16.0, read=0.20, out=40.0),
+    "opus": {"inp": 4.0, "w5m": 5.0, "w1h": 8.0, "read": 0.20, "out": 20.0},
+    "sonnet": {"inp": 2.0, "w5m": 2.5, "w1h": 4.0, "read": 0.10, "out": 10.0},
+    "haiku": {"inp": 0.5, "w5m": 0.625, "w1h": 1.0, "read": 0.05, "out": 2.5},
+    "fable": {"inp": 8.0, "w5m": 10.0, "w1h": 16.0, "read": 0.20, "out": 40.0},
 }
 CONTEXT_BUCKETS = [0, 100_000, 200_000, 300_000, 500_000, 700_000, 10**9]
 ROLE_RE = re.compile(r"role:\s*([a-z][a-z -]{1,30}?)(?:[\s(,.:]|$)")
@@ -138,7 +139,9 @@ def collect(args):
                 continue
             parts = call_cost(fam, u)
             cost = sum(parts.values())
-            ctx = u.get("input_tokens", 0) + u.get("cache_creation_input_tokens", 0) + u.get("cache_read_input_tokens", 0)
+            ctx = (
+                u.get("input_tokens", 0) + u.get("cache_creation_input_tokens", 0) + u.get("cache_read_input_tokens", 0)
+            )
             for k, v in parts.items():
                 by_part[k] += v
             by_role[(role, fam)] += cost
@@ -146,9 +149,23 @@ def collect(args):
             total, n, peak = total + cost, n + 1, max(peak, ctx)
             fams.add(fam)
         if n:
-            sessions.append(dict(file=os.path.basename(path), role=role, models="/".join(sorted(fams)),
-                                 cost=total, calls=n, peak_context=peak))
+            sessions.append(
+                {
+                    "file": os.path.basename(path),
+                    "role": role,
+                    "models": "/".join(sorted(fams)),
+                    "cost": total,
+                    "calls": n,
+                    "peak_context": peak,
+                }
+            )
     return by_role, by_part, by_ctx, sessions
+
+
+def bucket_label(i):
+    """Label of context bucket i, for example 100-200k or 700-+k."""
+    hi = CONTEXT_BUCKETS[i + 1]
+    return f"{CONTEXT_BUCKETS[i] // 1000}-{hi // 1000 if hi < 10**9 else '+'}k"
 
 
 def pct(v, tot):
@@ -160,22 +177,31 @@ def main(argv):
     by_role, by_part, by_ctx, sessions = collect(args)
     tot = sum(by_part.values())
     if args.json:
-        print(json.dumps(dict(since=args.since, total=round(tot, 2),
-                              parts={k: round(v, 2) for k, v in by_part.items()},
-                              roles={f"{r}|{f}": round(v, 2) for (r, f), v in by_role.items()},
-                              sessions=len(sessions)), indent=2))
+        print(
+            json.dumps(
+                {
+                    "since": args.since,
+                    "total": round(tot, 2),
+                    "parts": {k: round(v, 2) for k, v in by_part.items()},
+                    "roles": {f"{r}|{f}": round(v, 2) for (r, f), v in by_role.items()},
+                    "sessions": len(sessions),
+                },
+                indent=2,
+            )
+        )
         return 0
     print(f"Sessions since {args.since}: {len(sessions)}, cost equivalent {tot:,.0f} USD (API list prices)")
     print("By part:    " + "  ".join(f"{k} {pct(v, tot)}" for k, v in sorted(by_part.items(), key=lambda x: -x[1])))
-    print("By context: " + "  ".join(
-        f"{CONTEXT_BUCKETS[i] // 1000}-{CONTEXT_BUCKETS[i + 1] // 1000 if CONTEXT_BUCKETS[i + 1] < 10**9 else '+'}k {pct(v, tot)}"
-        for i, v in sorted(by_ctx.items())))
+    print("By context: " + "  ".join(f"{bucket_label(i)} {pct(v, tot)}" for i, v in sorted(by_ctx.items())))
     print("\nRole              Model    Cost USD  Share")
     for (r, f), v in sorted(by_role.items(), key=lambda x: -x[1]):
         print(f"{r[:17]:17} {f:7} {v:9,.0f}  {pct(v, tot)}")
     print(f"\nTop {args.top} sessions")
-    for s in sorted(sessions, key=lambda s: -s["cost"])[:args.top]:
-        print(f"{s['cost']:8,.0f}  {s['role'][:16]:16} {s['models']:12} calls {s['calls']:5}  peak {s['peak_context'] // 1000}k  {s['file']}")
+    for s in sorted(sessions, key=lambda s: -s["cost"])[: args.top]:
+        print(
+            f"{s['cost']:8,.0f}  {s['role'][:16]:16} {s['models']:12} calls {s['calls']:5}  "
+            f"peak {s['peak_context'] // 1000}k  {s['file']}"
+        )
     return 0
 
 

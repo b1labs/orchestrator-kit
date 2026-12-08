@@ -1,0 +1,6 @@
+# Lint and format rules for the kit's Python scripts (scripts/lint runs them).
+line-length = 120
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "C4", "SIM"]
