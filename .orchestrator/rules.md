@@ -10,7 +10,7 @@ Keep this file under about 150 lines. At every handover: move expired and supers
 - Coders in parallel: 3. Subagents in parallel: 3.
 - Usage mode: normal. (normal | saving: cheaper models, no new strong-model coders | wind down: finish running work, hand off)
 - Models and effort: as in models.md (Sonnet where possible, Opus where needed). Overrides here, temporary ones with `until`.
-- Handover: Orchestrator at about 250k tokens or a natural break; coders at about 200k, one PR per session.
+- Handover: Orchestrator and coders at about 300k tokens (start plus about 200k of work) or a natural break; one PR per coder session.
 
 ## Branches and merges
 

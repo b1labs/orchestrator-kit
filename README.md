@@ -128,7 +128,7 @@ Hooks warn inside a session and never block in the middle of work. Blocking only
 
 Agent teams are expensive: published numbers range from about 7 to 15 times the tokens of a normal chat. The biggest lever is not the model but the length of each session, because every turn re-reads the whole context. On the source project, replaying the real logs showed:
 
-- ending sessions at about 200k to 250k tokens would have saved about a quarter of all usage,
+- ending sessions at about 300k tokens (a fresh session starts near 100k) would have saved about a fifth of all usage,
 - Sonnet coders wherever Opus was not needed, roughly another tenth,
 - planners and reviewers, where the quality comes from, were only 15 to 20 percent of the total.
 
