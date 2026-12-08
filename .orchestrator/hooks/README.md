@@ -12,7 +12,7 @@ Two hooks keep the state files healthy. Design rule: hooks warn inside a session
 
 The Orchestrator runs `bin/orch setup` once. It does two things:
 
-1. Claude Code reads hooks from `.claude/settings.json` in the workspace root, the folder that contains `.orchestrator/` (https://code.claude.com/docs/en/settings). The kit ships that file. If it is missing, `orch setup` creates it from `claude-settings.example.json`. If the project already has its own, `orch setup` reports it and the Orchestrator merges the `hooks` block by hand. Commit the file so every session and teammate gets the hooks. Hooks may wait until the folder is trusted, and cloud sessions with several repositories do not read repository hooks.
+1. Claude Code reads hooks from `.claude/settings.json` in the workspace root, the folder that contains `.orchestrator/` (<https://code.claude.com/docs/en/settings>). The kit ships that file. If it is missing, `orch setup` creates it from `claude-settings.example.json`. If the project already has its own, `orch setup` reports it and the Orchestrator merges the `hooks` block by hand. Commit the file so every session and teammate gets the hooks. Hooks may wait until the folder is trusted, and cloud sessions with several repositories do not read repository hooks.
 2. Git: `.git/hooks` is not versioned, so `orch setup` sets `core.hooksPath` to `.orchestrator/hooks` in the repo that versions `.orchestrator/`. It never replaces an existing hooks path (global or local) or existing hooks in `.git/hooks`; then it tells you to call `pre-commit` from your own hook.
 
 Check with `orch setup --dry-run` and `tests/run.sh`.
