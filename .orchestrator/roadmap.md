@@ -1,4 +1,4 @@
-# Roadmap (updated YYYY-MM-DD)
+# Roadmap
 
 The order of work that has NOT started yet. Running work lives only in `state.md`. Finished work lives only in the log.
 
