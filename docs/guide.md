@@ -89,6 +89,7 @@ Lessons from the source project:
 |---|---|---|
 | `rules.md` | owner rules valid now, each with date, time and source | rarely; superseded rules are deleted (old text stays in the log) |
 | `state.md` | running children, locks, waiting on owner, open decisions, next steps | rewritten as a whole after every change |
+| `roadmap.md` | the order of work that has not started yet | edited row by row at dispatch, merge and owner order decisions |
 | `log/YYYY-MM-DD.md` | what happened and why, one line per event, real times | append only |
 | `handoffs/` | what the next Orchestrator must know first | one file per handover |
 | `briefs/` | the full brief of every child | one file per child |

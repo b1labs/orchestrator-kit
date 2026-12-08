@@ -274,7 +274,61 @@ has "warns on foreign hooksPath" "not changed"
 has "warns on settings without hooks" "without the kit hooks"
 if [[ "$(git -C "$W" config --get core.hooksPath)" == ".husky" ]]; then ok "foreign hooksPath kept"; else bad "foreign hooksPath kept"; fi
 
-# 13. static checks
+# 13. roadmap
+fixture
+TODAY="$(date +%F)"
+expect "template roadmap passes check --strict" 0 "$O" check --strict
+expect "status shows roadmap line" 0 "$O" status
+has "status roadmap rows" "roadmap: 0 rows in Next"
+set_update() { # set_update <HH:MM>: replace the Last update line of the fixture roadmap
+  grep -v '^Last update:' "$F/roadmap.md" >"$F/roadmap.tmp"
+  echo "Last update: $TODAY $1 (test)" >>"$F/roadmap.tmp"
+  mv "$F/roadmap.tmp" "$F/roadmap.md"
+}
+set_update 10:00
+printf '# Log %s\n\n- 09:00 Merged #11 into dev.\n' "$TODAY" >"$F/log/$TODAY.md"
+expect "roadmap newer than the merge line is fine" 0 "$O" check --strict
+echo "- 11:00 Merged #12 into dev." >>"$F/log/$TODAY.md"
+expect "roadmap older than a merge line is stale" 1 "$O" check --strict
+has "stale reported" "roadmap.md is stale"
+set_update 11:05
+expect "updating the roadmap clears the stale warning" 0 "$O" check --strict
+grep -v '^Last update:' "$F/roadmap.md" >"$F/roadmap.tmp" && mv "$F/roadmap.tmp" "$F/roadmap.md"
+expect "no Last update line today with a dispatch warns" 1 "$O" check --strict
+has "missing update reported" "no 'Last update:' for today"
+echo "- 12:00 Started coder f1 (issue #3)." >>"$F/log/$TODAY.md"
+set_update 11:30
+expect "a dispatch line also makes the roadmap stale" 1 "$O" check --strict
+fixture
+for i in $(seq 1 110); do echo "Filler line $i." >>"$F/roadmap.md"; done
+expect "oversized roadmap warns" 1 "$O" check --strict
+has "roadmap size reported" "roadmap.md has"
+fixture
+echo '| 1 | #5 | export | app | none | sonnet | Done last week |' >>"$F/roadmap.md"
+expect "row marked done warns" 1 "$O" check --strict
+has "done row reported" "marked done or merged"
+fixture
+awk '/^## Then/ && !d { print "| 1 | #5 | export | app | none | sonnet | first |"; print "| 2 | #6 | import | app | #5 | sonnet | second |"; print ""; d = 1 } { print }' "$F/roadmap.md" >"$F/roadmap.tmp"
+mv "$F/roadmap.tmp" "$F/roadmap.md"
+expect "status counts Next rows" 0 "$O" status
+has "two rows in Next" "roadmap: 2 rows in Next"
+rm "$F/roadmap.md"
+expect "missing roadmap is fine" 0 "$O" check --strict
+expect "status without roadmap" 0 "$O" status
+has "status says no roadmap" "roadmap: no roadmap"
+
+# 14. roadmap-html
+RH="$SRC/bin/roadmap-html"
+expect "roadmap-html --help" 0 python3 "$RH" --help
+has "roadmap-html help has Usage:" "Usage:"
+expect "roadmap-html renders the template" 0 python3 "$RH" --in "$SRC/roadmap.md"
+has "html has a table" "<table>"
+has "html has a heading" "<h2>Next</h2>"
+expect "roadmap-html --out writes a file" 0 python3 "$RH" --in "$SRC/roadmap.md" --out "$TMP/r.html"
+if grep -q '<!doctype html>' "$TMP/r.html"; then ok "out file is a full page"; else bad "out file is a full page"; fi
+expect "roadmap-html fails on a missing file" 1 python3 "$RH" --in "$TMP/none.md"
+
+# 15. static checks
 if command -v shellcheck >/dev/null 2>&1; then
   if shellcheck -x "$SRC/bin/orch" "$SRC/hooks/post-edit.sh" "$SRC/hooks/pre-commit" "$SRC/tests/run.sh"; then ok "shellcheck clean"; else bad "shellcheck clean"; fi
 else

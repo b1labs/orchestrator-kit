@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""roadmap-html: render roadmap.md (or any Markdown file of this kit) to one self-contained HTML page.
+
+Usage:
+  roadmap-html [--in <md>] [--out <html>]
+
+Options:
+  --in    Markdown file to render (default: roadmap.md in the folder above bin/)
+  --out   HTML file to write (default: stdout)
+  --help  this text
+
+Supports headings, paragraphs, bullet lists, pipe tables, fenced code, inline code, links and bold.
+Owner pages come from this tool: no model writes HTML by hand. Standard library only.
+"""
+
+import argparse
+import html
+import os
+import re
+import sys
+
+CSS = """
+:root {
+  color-scheme: light dark;
+  --bg: #fff; --fg: #1d2127; --line: #d6dbe1; --head: #eef1f5; --code: #f3f5f8;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #14171b; --fg: #e3e7ec; --line: #2e353d; --head: #1d2228; --code: #1b2026; }
+}
+body {
+  background: var(--bg); color: var(--fg); font: 16px/1.55 system-ui, sans-serif;
+  max-width: 70rem; margin: 2rem auto; padding: 0 1rem;
+}
+h1, h2, h3 { line-height: 1.25; }
+h2 { margin-top: 2rem; border-bottom: 1px solid var(--line); padding-bottom: .25rem; }
+table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .95rem; }
+th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+th { background: var(--head); }
+code { background: var(--code); padding: .1rem .3rem; border-radius: 3px; font-size: .9em; }
+pre { background: var(--code); padding: .8rem; overflow-x: auto; border-radius: 4px; }
+pre code { padding: 0; }
+a { color: inherit; }
+"""
+
+LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
+BOLD_RE = re.compile(r"\*\*(.+?)\*\*")
+CODE_RE = re.compile(r"`([^`]+)`")
+SEP_RE = re.compile(r"^\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?$")
+
+
+def inline(text):
+    """Escape text and apply inline code, links and bold. Code spans are protected first."""
+    spans = []
+
+    def keep(m):
+        spans.append("<code>" + html.escape(m.group(1)) + "</code>")
+        return f"\x00{len(spans) - 1}\x00"
+
+    out = html.escape(CODE_RE.sub(keep, text), quote=False)
+    out = LINK_RE.sub(lambda m: f'<a href="{html.escape(m.group(2))}">{m.group(1)}</a>', out)
+    out = BOLD_RE.sub(r"<strong>\1</strong>", out)
+    return re.sub("\x00(\\d+)\x00", lambda m: spans[int(m.group(1))], out)
+
+
+def cells(line):
+    """Split a pipe table row into trimmed cells."""
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def row(tag, items):
+    """Join table cells as <tag> elements."""
+    return "".join(f"<{tag}>{inline(c)}</{tag}>" for c in items)
+
+
+def render(md):
+    """Convert the supported Markdown subset to an HTML body."""
+    out = []
+    lines = md.splitlines()
+    i = 0
+    para = []
+
+    def flush():
+        if para:
+            out.append("<p>" + inline(" ".join(para)) + "</p>")
+            para.clear()
+
+    while i < len(lines):
+        line = lines[i]
+        if line.startswith("```"):
+            flush()
+            i += 1
+            code = []
+            while i < len(lines) and not lines[i].startswith("```"):
+                code.append(lines[i])
+                i += 1
+            out.append("<pre><code>" + html.escape("\n".join(code)) + "</code></pre>")
+        elif re.match(r"^#{1,6} ", line):
+            flush()
+            level = len(line) - len(line.lstrip("#"))
+            out.append(f"<h{level}>{inline(line[level:].strip())}</h{level}>")
+        elif line.startswith("|") and i + 1 < len(lines) and SEP_RE.match(lines[i + 1].strip()):
+            flush()
+            out.append("<table><thead><tr>" + row("th", cells(line)) + "</tr></thead><tbody>")
+            i += 2
+            while i < len(lines) and lines[i].startswith("|"):
+                out.append("<tr>" + row("td", cells(lines[i])) + "</tr>")
+                i += 1
+            out.append("</tbody></table>")
+            continue
+        elif re.match(r"^\s*[-*] ", line):
+            flush()
+            out.append("<ul>")
+            while i < len(lines) and re.match(r"^\s*[-*] ", lines[i]):
+                out.append("<li>" + inline(re.sub(r"^\s*[-*] ", "", lines[i])) + "</li>")
+                i += 1
+            out.append("</ul>")
+            continue
+        elif not line.strip():
+            flush()
+        else:
+            para.append(line.strip())
+        i += 1
+    flush()
+    return "\n".join(out)
+
+
+def page(md, title):
+    """Wrap the rendered body in a complete HTML document."""
+    return (
+        '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        f"<title>{html.escape(title)}</title>\n<style>{CSS}</style></head>\n"
+        f"<body>\n{render(md)}\n</body></html>\n"
+    )
+
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    ap = argparse.ArgumentParser(add_help=False)
+    ap.add_argument("--in", dest="src", default=os.path.join(here, "..", "roadmap.md"))
+    ap.add_argument("--out")
+    ap.add_argument("--help", action="store_true")
+    args = ap.parse_args()
+    if args.help:
+        print(__doc__.strip())
+        return 0
+    try:
+        with open(args.src, encoding="utf-8") as fh:
+            md = fh.read()
+    except OSError as e:
+        print(f"roadmap-html: {e}", file=sys.stderr)
+        return 1
+    doc = page(md, os.path.basename(args.src))
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as fh:
+            fh.write(doc)
+    else:
+        sys.stdout.write(doc)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -31,6 +31,7 @@ Propose these to the owner when the project is ready for them; never start them 
 
 ## Owner support
 
+- Owner pages: render roadmap and summaries to HTML with `bin/roadmap-html` instead of having the model write HTML.
 - Morning or end-of-day summary: merged, running, waiting on the owner, risks, cost.
 - Release preparation: release PR body with highlights, risky files and upgrade notes; the owner merges.
 - Research on request: options with sources and a recommendation.

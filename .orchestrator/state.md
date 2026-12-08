@@ -9,6 +9,7 @@ setup: not done
 - Session: (id), level (n-th Orchestrator), model, since (time). Lock: orchestrator.lock.
 - Last commit and push of .orchestrator/: (time, ok or failing and why).
 - Context at last check: (tokens).
+- Lineage depth: (n of cap).
 
 ## Running children
 
@@ -34,6 +35,7 @@ setup: not done
 ## Next steps (in order)
 
 1. Setup checklist in README.md.
+2. Then the next rows from `roadmap.md` (by #).
 
 ## Host
 

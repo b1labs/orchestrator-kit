@@ -18,6 +18,7 @@ You never need a command. You write in chat, as you would to a lead developer:
 
 The Orchestrator does the rest:
 
+- 🗺️ Ask "what comes next?" and you get the ordered roadmap.
 - 💡 It writes your idea down in your own words, checks whether it overlaps with other open ideas and what needs research first.
 - 📋 A planner agent writes a plan. A fresh reviewer checks it. You get the open questions as a short multiple-choice list, with a recommendation first.
 - 👩‍💻 Coder sessions build one pull request each, with tests, against acceptance checks agreed before coding.
@@ -120,6 +121,7 @@ The Orchestrator runs these itself; hooks run some of them automatically.
 | `orch clean` | removes old scratch notes that nothing links to any more |
 | `orch handover` | final check, then commit and push the memory; a failure stops the handover |
 | `orch setup` | registers the git pre-commit hook and the Claude Code hooks, once per project |
+| `roadmap-html` | renders `roadmap.md` (or any kit Markdown file) to one self-contained HTML page for the owner |
 | `usage-report` | where the tokens went: by role, model, context size and session |
 
 Hooks warn inside a session and never block in the middle of work. Blocking only happens at handover and in the git pre-commit hook, which also scans for leaked secrets. Nothing in the kit starts or resumes agent sessions on its own. Install details: [`hooks/README.md`](.orchestrator/hooks/README.md).
@@ -153,10 +155,11 @@ AGENTS.snippet.md          the same, as a block for an existing AGENTS.md
   README.md                the Orchestrator's start page: read order, loop, setup checklist
   ORCHESTRATOR.md          the playbook
   rules.md, state.md       your current rules, and what is running now
+  roadmap.md               the order of work that has not started yet
   inbox.md                 your ideas in your words, triaged before planning
   models.md                model routing, context limits, token hygiene, overrides
   orch.conf                limits for the checks
-  bin/                     orch, usage-report
+  bin/                     orch, usage-report, roadmap-html
   hooks/                   Claude Code hooks, git pre-commit hook, install notes
   briefs/                  role briefs: coder, planner, reviewer, re-check, researcher, triage
   plans/, reviews/         plan template, plans, one review file per pull request

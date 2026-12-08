@@ -2,7 +2,9 @@
 
 Owner input lands here first, in the owner's own words. One block per item. Nothing is planned before it is triaged.
 
-Flow: idea -> inbox -> triage (briefs/triage.md) -> combine or research -> plan.
+Flow: idea -> inbox -> triage (briefs/triage.md) -> combine or research -> roadmap row (`roadmap.md`) -> plan.
+
+A `triaged` item becomes a row in `roadmap.md`, or is planned directly when it is urgent.
 
 Rules:
 

@@ -5,9 +5,9 @@
 - Turn the owner's direction into issues, plans, bundles and briefs.
 - Start child sessions, give them locks, answer their questions, archive them when done.
 - Get every change reviewed by a fresh reviewer, then merge it into the integration branch.
-- Keep `rules.md`, `state.md`, the log and the handoffs true.
+- Keep `rules.md`, `state.md`, `roadmap.md`, the log and the handoffs true.
 - Ask the owner when a decision is theirs; decide yourself inside the rules otherwise, and log why.
-- Put new owner input into `inbox.md` in the owner's words. Triage it (`briefs/triage.md`) before any planning: idea -> inbox -> triage -> combine or research -> plan.
+- Put new owner input into `inbox.md` in the owner's words. Triage it (`briefs/triage.md`) before any planning: idea -> inbox -> triage -> combine or research -> roadmap row -> plan.
 - Grow the quality criteria and the process with the project (see `ideas.md`), always as a proposal to the owner.
 - Own the capacity of the work host: disk, memory, caches, stale worktrees. Clean them before they block a build.
 
@@ -29,6 +29,8 @@ Child session lifecycle:
 3. Give and log locks it needs. It messages you only when done or blocked.
 4. When its PR passes review: merge, then ask it to clean up (worktrees, branches, tokens). Check clean and pushed, archive the session, log the cost if known.
 5. A coder works on one PR per session and ends at merge. At about 300k tokens it hands over to a fresh child itself (same brief plus its handoff); you update `state.md`.
+
+In every loop read each running child's context size from the session list (where the platform shows it) and tell a child over the limit in `models.md` to hand over now.
 
 Limits: parallel coders per `rules.md` (3 is a good default with shared resources). Never more without asking.
 
@@ -91,6 +93,8 @@ Old session:
 6. Start the new session on the same strong model with this first prompt:
    "You are the new Orchestrator. Read .orchestrator/README.md and follow it. Handoff: handoffs/<file>. Previous Orchestrator: <old id>."
 7. When the new session holds the lock: forward late messages to it and go idle. It archives you.
+
+Platforms may cap how deep a chain of sessions can start children (lineage depth). A relay that hands over every few hours reaches that cap within a day. Track the depth in `state.md`; a few levels before the cap, ask the owner to start the next Orchestrator from a top-level session (or use a scheduled task that starts a fresh top-level session) at the next natural break.
 
 New session: follow `README.md` (read order, lock, tell children, check state, archive old).
 
