@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# lint: static checks for the kit repository (shell, Python, Markdown, JSON) plus the test suite.
+#
+# Usage:
+#   scripts/lint [--fix] [--no-tests]
+#
+# Options:
+#   --fix        apply safe formatting fixes (shfmt, ruff format, markdownlint --fix) before checking
+#   --no-tests   skip .orchestrator/tests/run.sh
+#   --help       this text
+#
+# Needs: shellcheck, shfmt, ruff, markdownlint-cli2, python3. Missing tools are reported and fail the run.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+FIX=0 TESTS=1
+for a in "$@"; do
+  case "$a" in
+    --fix) FIX=1 ;;
+    --no-tests) TESTS=0 ;;
+    --help)
+      sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'
+      exit 0
+      ;;
+    *)
+      echo "lint: unknown option '$a' (see --help)" >&2
+      exit 2
+      ;;
+  esac
+done
+
+cd "$ROOT"
+export PATH="$HOME/.local/bin:$PATH"
+fail=0
+step() { printf '== %s\n' "$1"; }
+need() {
+  if command -v "$1" >/dev/null 2>&1; then return 0; fi
+  echo "missing tool: $1" >&2
+  fail=1
+  return 1
+}
+
+mapfile -t SH < <(grep -rlI --exclude-dir=.git -E '^#!/usr/bin/env bash|^#!/bin/bash' . | sort)
+mapfile -t PY < <(grep -rlI --exclude-dir=.git -E '^#!/usr/bin/env python3' . | sort)
+
+step "shell (${#SH[@]} files)"
+if need shfmt; then
+  if ((FIX)); then shfmt -w -i 2 -ci "${SH[@]}"; fi
+  shfmt -d -i 2 -ci "${SH[@]}" || fail=1
+fi
+if need shellcheck; then shellcheck -x "${SH[@]}" || fail=1; fi
+
+step "python (${#PY[@]} files)"
+if need ruff; then
+  if ((FIX)); then ruff format -q "${PY[@]}"; fi
+  ruff format --check -q "${PY[@]}" || fail=1
+  ruff check -q "${PY[@]}" || fail=1
+fi
+
+step "markdown"
+if need markdownlint-cli2; then
+  if ((FIX)); then markdownlint-cli2 --fix "**/*.md" >/dev/null 2>&1 || true; fi
+  markdownlint-cli2 "**/*.md" || fail=1
+fi
+
+step "json"
+while IFS= read -r f; do
+  python3 -m json.tool "$f" >/dev/null || {
+    echo "invalid JSON: $f" >&2
+    fail=1
+  }
+done < <(find . -name '*.json' -not -path './.git/*')
+
+if ((TESTS)); then
+  step "tests"
+  bash .orchestrator/tests/run.sh | tail -n 1 || fail=1
+fi
+
+if ((fail)); then
+  echo "lint: FAILED"
+  exit 1
+fi
+echo "lint: ok"

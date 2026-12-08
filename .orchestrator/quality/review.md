@@ -1,11 +1,13 @@
 # Review rules
 
 ## Who reviews
+
 - One wide, final review per PR or plan: a fresh context on the strongest model that did not write the change. A subagent of the authoring session does not count.
 - The reviewer lists everything at once, as a working instruction: exact edits and the condition that shows each one is done. No drip of findings over several rounds.
 - Docs-only or tiny text deltas: the Orchestrator may check them itself and log it.
 
 ## The brief
+
 Repo, base and head commits, the issue and acceptance, test evidence, the threat model and out-of-scope list. Never the author's conclusions.
 
 ## Output (reviews/pr-<repo><n>.md)
@@ -32,6 +34,7 @@ A MED without a concrete failure scenario counts as LOW. A quality row `bad` blo
 Out-of-scope cases (beyond the threat model) are notes, not findings.
 
 ## After the review
+
 - The Orchestrator checks the fixes against the instruction itself and merges. No second review.
 - A new review (fresh, cheaper model, delta only, `briefs/recheck.md`) only when a fix changes the design or a test shows a new serious defect.
 - Hard cap: never a third review of the same PR. With findings still open, the Orchestrator decides with a written threat model (logged) or asks the owner.

@@ -2,7 +2,7 @@
 
 Default policy: the cheapest model that does the job at the needed quality. Sonnet where possible, Opus where needed. Owner rules in `rules.md` override every line here (see "Overrides").
 
-Prices are relative (official pricing, 5.5 models, checked 2026-12-08, https://platform.claude.com/docs/en/about-claude/pricing): Opus costs 2x Sonnet per token. Cache reads cost 0.05x of normal input, a 1 hour cache write 2x, output 5x. In a long agent session most of the cost is re-reading the context on every turn, so **session length matters more than the model**.
+Prices are relative (official pricing, 5.5 models, checked 2026-12-08, <https://platform.claude.com/docs/en/about-claude/pricing>): Opus costs 2x Sonnet per token. Cache reads cost 0.05x of normal input, a 1 hour cache write 2x, output 5x. In a long agent session most of the cost is re-reading the context on every turn, so **session length matters more than the model**.
 
 ## Routing
 
@@ -20,9 +20,10 @@ Prices are relative (official pricing, 5.5 models, checked 2026-12-08, https://p
 | Built-in search subagents (Explore and similar) | Sonnet or Haiku | low | never; they must not inherit Opus |
 
 Notes:
-- Subagents inherit the parent's model unless told otherwise. An Opus Orchestrator therefore starts Opus subagents by default. Set the model per call, define the subagents with a `model:` field, or set `CLAUDE_CODE_SUBAGENT_MODEL` (https://code.claude.com/docs/en/sub-agents).
-- An escalation is a new session (or a handoff) on the stronger model, not a model switch inside a session: every switch starts a cold cache (https://code.claude.com/docs/en/prompt-caching).
-- Optional, experimental: a Sonnet coder with an Opus advisor (`/advisor opus`, https://code.claude.com/docs/en/advisor) instead of an Opus coder. Try it on one bundle and compare before making it a rule.
+
+- Subagents inherit the parent's model unless told otherwise. An Opus Orchestrator therefore starts Opus subagents by default. Set the model per call, define the subagents with a `model:` field, or set `CLAUDE_CODE_SUBAGENT_MODEL` (<https://code.claude.com/docs/en/sub-agents>).
+- An escalation is a new session (or a handoff) on the stronger model, not a model switch inside a session: every switch starts a cold cache (<https://code.claude.com/docs/en/prompt-caching>).
+- Optional, experimental: a Sonnet coder with an Opus advisor (`/advisor opus`, <https://code.claude.com/docs/en/advisor>) instead of an Opus coder. Try it on one bundle and compare before making it a rule.
 - Keep effort per session fixed. `high` and above only with an owner rule.
 
 ## Context limits (absolute tokens, not percent)
@@ -62,6 +63,7 @@ The owner can change any of this at any time. Write it in `rules.md` as one line
 ```
 
 Rules:
+
 - A temporary rule carries `until <date or condition>`. `orch check` reports expired ones; the Orchestrator removes them at the next handover and logs it.
 - A permanent change to the routing table is folded into this file after about a week and deleted from `rules.md`.
 - The Orchestrator asks before an Opus coder only if `rules.md` says so; otherwise it decides by the table and logs the reason in one line.

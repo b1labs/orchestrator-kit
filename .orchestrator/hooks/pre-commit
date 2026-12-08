@@ -43,14 +43,20 @@ git diff --cached -U0 --no-color --diff-filter=ACMR | awk '
   /^\+\+\+ / { path = substr($0, 7); next }
   /^@@ /     { s = $3; sub(/^\+/, "", s); sub(/,.*/, "", s); line = s + 0; next }
   /^\+/      { printf "%s\t%d\t%s\n", path, line, substr($0, 2); line++ }
-' > "$tmp"
+' >"$tmp"
 
-mask() { local v="$1"; printf '%s****' "${v:0:4}"; }
+mask() {
+  local v="$1"
+  printf '%s****' "${v:0:4}"
+}
 
 for pat in "${PATTERNS[@]}"; do
   while IFS= read -r rec; do
     [[ -n "$rec" ]] || continue
-    f="${rec%%$'\t'*}"; rest="${rec#*$'\t'}"; ln="${rest%%$'\t'*}"; content="${rest#*$'\t'}"
+    f="${rec%%$'\t'*}"
+    rest="${rec#*$'\t'}"
+    ln="${rest%%$'\t'*}"
+    content="${rest#*$'\t'}"
     val="$(grep -oE -- "$pat" <<<"$content" | sed -n 1p)"
     val="${val#[^A-Za-z0-9-]}"
     # sk- style keys must contain a digit, which separates them from plain words like "sk-learn-...".

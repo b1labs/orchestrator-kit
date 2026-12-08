@@ -10,9 +10,12 @@ Two hooks keep the state files healthy. Design rule: hooks warn inside a session
 
 ## Install
 
-1. Claude Code: merge `claude-settings.example.json` into `.claude/settings.json` of the workspace (or copy it if the file does not exist). The commands use `$CLAUDE_PROJECT_DIR`, so the workspace root must be the folder that contains `.orchestrator/`.
-2. Git, in the repo that versions `.orchestrator/`: `ln -s ../../.orchestrator/hooks/pre-commit .git/hooks/pre-commit`. If `.orchestrator/` is its own repo: `ln -s ../../hooks/pre-commit .git/hooks/pre-commit`. If a pre-commit hook already exists, call this one from it.
-3. Check: `.orchestrator/tests/run.sh`.
+The Orchestrator runs `bin/orch setup` once. It does two things:
+
+1. Claude Code reads hooks from `.claude/settings.json` in the workspace root, the folder that contains `.orchestrator/` (<https://code.claude.com/docs/en/settings>). The kit ships that file. If it is missing, `orch setup` creates it from `claude-settings.example.json`. If the project already has its own, `orch setup` reports it and the Orchestrator merges the `hooks` block by hand. Commit the file so every session and teammate gets the hooks. Hooks may wait until the folder is trusted, and cloud sessions with several repositories do not read repository hooks.
+2. Git: `.git/hooks` is not versioned, so `orch setup` sets `core.hooksPath` to `.orchestrator/hooks` in the repo that versions `.orchestrator/`. It never replaces an existing hooks path (global or local) or existing hooks in `.git/hooks`; then it tells you to call `pre-commit` from your own hook.
+
+Check with `orch setup --dry-run` and `tests/run.sh`.
 
 Needs `bash`, `git`, `awk`, `grep`, and `jq` or `python3` (post-edit.sh uses jq if present).
 
@@ -22,7 +25,7 @@ Staged added lines are matched for: private key headers, `gh[pousr]_` tokens, `g
 
 ## Claude Code hook facts
 
-Source: https://code.claude.com/docs/en/hooks (fetched 2026-12-08).
+Source: <https://code.claude.com/docs/en/hooks> (fetched 2026-12-08).
 
 - Settings nest as event, then matcher group, then handler list: `{"hooks": {"PostToolUse": [{"matcher": "Edit|Write", "hooks": [{"type": "command", "command": "..."}]}]}}`.
 - Matcher: letters, digits, `_`, `-`, `,`, `|` only means an exact tool name or a list (`Edit|Write`); any other character makes it a regular expression. `SessionStart` needs no matcher (matches startup, resume, clear, compact, fork).
@@ -36,4 +39,4 @@ Source: https://code.claude.com/docs/en/hooks (fetched 2026-12-08).
 
 ## Codex
 
-Codex documents hooks at https://learn.chatgpt.com/docs/hooks (fetched 2026-12-08; https://developers.openai.com/codex/hooks redirects there). Summary of that page: hooks are on by default, configured in `~/.codex/hooks.json`, `.codex/hooks.json` (trusted projects) or `[hooks]` in `config.toml`; events include SessionStart, PostToolUse and PreToolUse; `additionalContext` is supported; non-managed hooks must be trusted via `/hooks` first. Unverified: the exact JSON schema, tool names and stdin fields. This kit ships no Codex config. Until verified, Codex sessions run `orch status` and `orch check` by hand, and the git pre-commit hook works for any agent.
+Codex documents hooks at <https://learn.chatgpt.com/docs/hooks> (fetched 2026-12-08; <https://developers.openai.com/codex/hooks> redirects there). Summary of that page: hooks are on by default, configured in `~/.codex/hooks.json`, `.codex/hooks.json` (trusted projects) or `[hooks]` in `config.toml`; events include SessionStart, PostToolUse and PreToolUse; `additionalContext` is supported; non-managed hooks must be trusted via `/hooks` first. Unverified: the exact JSON schema, tool names and stdin fields. This kit ships no Codex config. Until verified, Codex sessions run `orch status` and `orch check` by hand, and the git pre-commit hook works for any agent.

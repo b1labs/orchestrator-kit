@@ -5,31 +5,40 @@ Rewrite this whole file after every start, merge, archive, lock change and owner
 setup: not done
 
 ## Orchestrator
+
 - Session: (id), level (n-th Orchestrator), model, since (time). Lock: orchestrator.lock.
 - Last commit and push of .orchestrator/: (time, ok or failing and why).
 - Context at last check: (tokens).
 
 ## Running children
+
 | Name | Role | Model | Session | Task / issue | Branch | Since |
 |------|------|-------|---------|--------------|--------|-------|
 
 ## Locks
+
 - (resource: holder, since) or "all free"
 
 ## Waiting on the owner
+
 - (question, asked at, recommendation)
 
 ## Open decisions
+
 - (decision, options, who decides)
 
 ## Acceptance items
+
 - (merged work not yet proven in a real environment)
 
 ## Next steps (in order)
+
 1. Setup checklist in README.md.
 
 ## Host
+
 - Free disk: (GB at time). Minimum before heavy jobs: (GB).
 
 ## Cost
+
 - Today: (sum of archived sessions, if known). Usage budget: (percent, if known).
