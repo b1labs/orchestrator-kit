@@ -40,8 +40,10 @@ need() {
   return 1
 }
 
-mapfile -t SH < <(grep -rlI --exclude-dir=.git -E '^#!/usr/bin/env bash|^#!/bin/bash' . | sort)
-mapfile -t PY < <(grep -rlI --exclude-dir=.git -E '^#!/usr/bin/env python3' . | sort)
+# A read loop instead of mapfile, which bash 3.2 (macOS) lacks.
+SH=() PY=()
+while IFS= read -r f; do SH+=("$f"); done < <(grep -rlI --exclude-dir=.git -E '^#!/usr/bin/env bash|^#!/bin/bash' . | sort)
+while IFS= read -r f; do PY+=("$f"); done < <(grep -rlI --exclude-dir=.git -E '^#!/usr/bin/env python3' . | sort)
 
 step "shell (${#SH[@]} files)"
 if need shfmt; then

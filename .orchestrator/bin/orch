@@ -132,23 +132,23 @@ add() { FINDINGS+=("$1 $2"); }
 check_sizes() {
   local n
   if [[ -f "$DIR/rules.md" ]]; then
-    n=$(wc -l <"$DIR/rules.md")
+    n=$(($(wc -l <"$DIR/rules.md")))
     ((n > RULES_MAX_LINES)) && add WARN "rules.md has $n lines (limit $RULES_MAX_LINES): compact it"
   else
     add WARN "rules.md is missing"
   fi
   if [[ -f "$DIR/state.md" ]]; then
-    n=$(wc -l <"$DIR/state.md")
+    n=$(($(wc -l <"$DIR/state.md")))
     ((n > STATE_MAX_LINES)) && add WARN "state.md has $n lines (limit $STATE_MAX_LINES): rewrite it shorter"
   else
     add WARN "state.md is missing"
   fi
-  local newest size path
-  newest="$(find "$DIR/handoffs" -type f -name '*.md' ! -name README.md ! -name TEMPLATE.md \
-    -printf '%T@ %s %p\n' 2>/dev/null | sort -rn | sed -n 1p)" || true
-  if [[ -n "$newest" ]]; then
-    size="$(cut -d' ' -f2 <<<"$newest")"
-    path="$(cut -d' ' -f3- <<<"$newest")"
+  local path size
+  # ls -t instead of find -printf, which BSD find (macOS) lacks.
+  path="$(find "$DIR/handoffs" -type f -name '*.md' ! -name README.md ! -name TEMPLATE.md \
+    -exec ls -t {} + 2>/dev/null | sed -n 1p)" || true
+  if [[ -n "$path" ]]; then
+    size=$(($(wc -c <"$path")))
     ((size > HANDOFF_MAX_BYTES)) && add WARN "newest handoff ${path#"$DIR"/} is $size bytes (limit $HANDOFF_MAX_BYTES)"
   fi
   return 0
@@ -182,7 +182,7 @@ check_root() {
       n=$((n + 1))
       ((n <= 5)) && bad+=("$e")
     fi
-  done < <(find "$DIR" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort)
+  done < <(find "$DIR" -mindepth 1 -maxdepth 1 | sed 's#.*/##' | sort)
   ((n > 0)) && add WARN "$n unexpected top-level entr(ies) (first: ${bad[*]}): move to notes/<topic>/ or briefs/<date>/"
   return 0
 }
@@ -192,7 +192,7 @@ in_git() { git -C "$DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; }
 check_git() {
   in_git || return 0
   local dirty last now age
-  dirty="$(git -C "$DIR" status --porcelain -- . | wc -l)"
+  dirty=$(($(git -C "$DIR" status --porcelain -- . | wc -l)))
   ((dirty > 0)) && add WARN "$dirty uncommitted change(s) in .orchestrator: commit and push"
   last="$(git -C "$DIR" log -1 --format=%ct -- . 2>/dev/null || true)"
   if [[ -z "$last" ]]; then
@@ -269,9 +269,10 @@ cmd_check() {
   done
   run_checks "$git"
   local f warns=0 shown=0 max=6
-  for f in "${FINDINGS[@]}"; do [[ "$f" == WARN* ]] && warns=$((warns + 1)); done
+  # ${a[@]+"${a[@]}"}: bash 3.2 (macOS) treats an empty array as unbound under set -u.
+  for f in ${FINDINGS[@]+"${FINDINGS[@]}"}; do [[ "$f" == WARN* ]] && warns=$((warns + 1)); done
   if ((brief)); then
-    for f in "${FINDINGS[@]}"; do
+    for f in ${FINDINGS[@]+"${FINDINGS[@]}"}; do
       [[ "$f" == WARN* ]] || continue
       if ((shown >= max - 1 && warns > max)); then
         echo "WARN ... and $((warns - shown)) more (run: orch check)"
@@ -281,7 +282,7 @@ cmd_check() {
       shown=$((shown + 1))
     done
   else
-    for f in "${FINDINGS[@]}"; do echo "$f"; done
+    for f in ${FINDINGS[@]+"${FINDINGS[@]}"}; do echo "$f"; done
   fi
   if ((strict && warns > 0)); then return 1; fi
   return 0
@@ -295,7 +296,8 @@ cmd_status() {
   local waiting logn lf
   echo "orchestrator.lock: $(first_line "$DIR/orchestrator.lock")"
   cmd_check --brief
-  waiting="$(inbox_waiting | wc -l)"
+  # $((...)) strips the padding BSD wc puts before the number.
+  waiting=$(($(inbox_waiting | wc -l)))
   echo "inbox: $waiting item(s) waiting for triage"
   lf="$DIR/log/$(today).md"
   logn=0
@@ -313,7 +315,7 @@ cmd_compact() {
   local f="$DIR/rules.md" total now
   [[ -f "$f" ]] || die "rules.md not found in $DIR"
   now="$(today)"
-  total=$(wc -l <"$f")
+  total=$(($(wc -l <"$f")))
   echo "# Compaction input for rules.md (read-only, nothing changed)"
   echo "Total lines: $total (limit $RULES_MAX_LINES)"
   echo
@@ -567,7 +569,11 @@ cmd_setup() {
 
   # Git: point core.hooksPath at the kit's hooks so the pre-commit hook is versioned with the repo.
   if top="$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null)"; then
-    want="$(realpath --relative-to="$top" "$DIR/hooks")"
+    # DIR is resolved (pwd -P) and inside the repo, so stripping the prefix gives the relative path.
+    # realpath --relative-to is GNU only.
+    want="${DIR#"$top"}"
+    want="${want#/}"
+    want="${want:+$want/}hooks"
     cur="$(git -C "$top" config --get core.hooksPath || true)"
     if [[ "$cur" == "$want" ]]; then
       echo "ok   git pre-commit hook already registered ($want)"
@@ -623,6 +629,8 @@ main() {
       ;;
   esac
   [[ -d "$DIR" ]] || die "no such folder: $DIR"
+  # Resolve links: git reports resolved paths (on macOS /var is a link to /private/var), and setup compares them.
+  DIR="$(cd "$DIR" && pwd -P)"
   load_conf
   case "$cmd" in
     check) cmd_check "$@" ;;

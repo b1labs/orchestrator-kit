@@ -94,6 +94,14 @@ mkdir "$F/junk-dump"
 expect "unexpected root entry reported" 1 "$O" check --strict
 has "root entry named" "junk-dump"
 rmdir "$F/junk-dump"
+head -c 9000 /dev/zero | tr '\0' x >"$F/handoffs/2026-01-01-old.md"
+touch -t 202001010000 "$F/handoffs/2026-01-01-old.md"
+echo "short" >"$F/handoffs/2026-01-02-new.md"
+expect "older big handoff is ignored" 0 "$O" check --strict
+cp "$F/handoffs/2026-01-01-old.md" "$F/handoffs/2026-01-03-newest.md"
+expect "oversized newest handoff reported" 1 "$O" check --strict
+has "handoff named with size" "newest handoff handoffs/2026-01-03-newest.md is 9000 bytes"
+rm -f "$F"/handoffs/2026-01-0*.md
 
 # 5. lock take / conflict / release, log
 fixture
@@ -127,12 +135,12 @@ mkdir -p "$F/notes"
 echo "old" >"$F/notes/old-unref.md"
 echo "old" >"$F/notes/old-ref.md"
 touch "$F/notes/red-baseline.md"
-touch -d '30 days ago' "$F/notes/old-unref.md" "$F/notes/old-ref.md" "$F/notes/red-baseline.md" "$F/notes/README.md"
+touch -t 202001010000 "$F/notes/old-unref.md" "$F/notes/old-ref.md" "$F/notes/red-baseline.md" "$F/notes/README.md"
 echo "- see notes/old-ref.md" >>"$F/state.md"
 mkdir -p "$F/notes/active-child" "$F/notes/stale-child"
 echo "new" >"$F/notes/active-child/today.md"
 echo "old" >"$F/notes/stale-child/old.md"
-touch -d '30 days ago' "$F/notes/active-child" "$F/notes/stale-child/old.md" "$F/notes/stale-child"
+touch -t 202001010000 "$F/notes/active-child" "$F/notes/stale-child/old.md" "$F/notes/stale-child"
 expect "clean --dry-run" 0 "$O" clean --dry-run
 hasnt "keeps old folder with recent content" "would delete: notes/active-child"
 has "lists folder with only old content" "would delete: notes/stale-child"
