@@ -22,7 +22,7 @@ setup: not done
 
 ## Waiting on the owner
 
-- (question, asked at, recommendation)
+- (asker name and session, question, asked at, recommendation)
 
 ## Open decisions
 
