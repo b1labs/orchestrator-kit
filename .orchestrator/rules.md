@@ -1,7 +1,7 @@
 # Owner rules (current only)
 
 Format: one line per rule, `YYYY-MM-DD HH:MM SOURCE: rule`, optional `until <date or condition>`.
-SOURCE: OWNER (chat), ASK (owner via question tool), DELEGATION (standing OK from the owner), ORCH (Orchestrator rule the owner accepted).
+SOURCE: OWNER (chat), ASK (owner via the question tool, through an asker session), DELEGATION (standing OK from the owner), ORCH (Orchestrator rule the owner accepted).
 Owner quotes and the Orchestrator's reading of them go to the log, not here.
 Keep this file under about 150 lines. At every handover: move expired and superseded rules to `log/rules-archive-YYYY-MM-DD.md`, and fold rules that held for a week into the playbook or the project docs (then delete them here).
 

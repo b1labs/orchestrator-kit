@@ -53,6 +53,7 @@ Work stops in three places until someone decides: your answers to the plan quest
 | 👩‍💻 Coder | mid-size (Sonnet) | one pull request, tests, proof that the acceptance checks pass |
 | 🔍 Reviewer | by risk | one wide review per pull request, every finding as an exact fix |
 | 🔎 Researcher, triage | cheaper | web, docs and code research with sources |
+| 💬 Asker | cheaper | asks you a question batch in its own session and relays your answers, so the Orchestrator never waits |
 
 Sonnet where possible, Opus where needed. Your rules override any of this at any time, also just for a few days. Details in [`models.md`](.orchestrator/models.md).
 
@@ -161,7 +162,7 @@ AGENTS.snippet.md          the same, as a block for an existing AGENTS.md
   orch.conf                limits for the checks
   bin/                     orch, usage-report, roadmap-html
   hooks/                   Claude Code hooks, git pre-commit hook, install notes
-  briefs/                  role briefs: coder, planner, reviewer, re-check, researcher, triage
+  briefs/                  role briefs: coder, planner, reviewer, re-check, researcher, triage, asker
   plans/, reviews/         plan template, plans, one review file per pull request
   quality/                 criteria, review rules, merge gate, verdict format
   log/, handoffs/          one log file per day, relay notes between sessions

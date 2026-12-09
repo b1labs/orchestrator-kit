@@ -26,7 +26,7 @@ New or changed tests in the real environment run first, right after a quick buil
 
 ## Time box
 
-At most <2 h> from starting work on a blocked PR to its merge. When exceeded: stop and ask the owner in three lines (blocker, cause, proposal) through the question tool.
+At most <2 h> from starting work on a blocked PR to its merge. When exceeded: stop and ask the owner in three lines (blocker, cause, proposal) through an asker (`briefs/asker.md`).
 
 ## Optional: analyst and executor
 

@@ -10,7 +10,7 @@ Level: n -> n+1. .orchestrator/ committed and pushed: (commit) or why not.
 
 ## Waiting on the owner
 
-- question, asked at, recommendation.
+- asker name and session, question, asked at, recommendation.
 
 ## Decisions today and why
 
