@@ -338,6 +338,18 @@ expect "roadmap-html --out writes a file" 0 python3 "$RH" --in "$SRC/roadmap.md"
 if grep -q '<!doctype html>' "$TMP/r.html"; then ok "out file is a full page"; else bad "out file is a full page"; fi
 expect "roadmap-html fails on a missing file" 1 python3 "$RH" --in "$TMP/none.md"
 
+# 14b. usage-report: Orchestrator start prompts with a project name
+UR="$SRC/bin/usage-report"
+orch_role() { # orch_role <prompt>: prints True when usage-report would count it as the Orchestrator
+  python3 -I -c 'import re,sys; s=open(sys.argv[1]).read(); p=re.search(r"ORCH_RE = re.compile\(r\"(.*)\"\)", s).group(1); print(bool(re.search(p, sys.argv[2])))' "$UR" "$1"
+}
+for t in "you are the new orchestrator. read" "you are the new acme orchestrator, level 0" "you are the orchestrator"; do
+  if [[ "$(orch_role "$t")" == True ]]; then ok "orchestrator prompt: $t"; else bad "orchestrator prompt: $t"; fi
+done
+for t in "you are the coder for the orchestrator" "role: coder c1"; do
+  if [[ "$(orch_role "$t")" == False ]]; then ok "not orchestrator: $t"; else bad "not orchestrator: $t"; fi
+done
+
 # 15. static checks
 if command -v shellcheck >/dev/null 2>&1; then
   if shellcheck -x "$SRC/bin/orch" "$SRC/hooks/post-edit.sh" "$SRC/hooks/pre-commit" "$SRC/tests/run.sh"; then ok "shellcheck clean"; else bad "shellcheck clean"; fi

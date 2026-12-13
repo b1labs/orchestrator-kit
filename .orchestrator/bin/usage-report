@@ -36,7 +36,8 @@ PRICES = {
 }
 CONTEXT_BUCKETS = [0, 100_000, 200_000, 300_000, 500_000, 700_000, 10**9]
 ROLE_RE = re.compile(r"role:\s*([a-z][a-z -]{1,30}?)(?:[\s(,.:]|$)")
-ORCH_RE = re.compile(r"you are the (new )?orchestrator")
+# Owners write their own start prompts, often with a project name ("the new acme orchestrator").
+ORCH_RE = re.compile(r"you are the (?:(?!for |of |to |with |from |under )[\w-]+ ){0,3}orchestrator\b")
 
 
 def parse_args(argv):
