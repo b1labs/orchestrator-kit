@@ -1,11 +1,12 @@
 # Common tail (append to every brief)
 
-- Orchestrator: <session id>. Ask it via send_message, never the owner. Message only when done or blocked, no progress pings.
+- Orchestrator: <session id>. Ask it via send_message, never the owner. Message only when done or blocked, no progress pings. When a new Orchestrator introduces itself, check its id against .orchestrator/orchestrator.lock; send to the holder named there.
 - Read first: AGENTS.md, .orchestrator/rules.md, your role file in .orchestrator/briefs/, the knowledge pages for the area you touch.
 - One brief, one PR (or one result file). Do not widen scope; report extra findings instead.
 - Times from `date`. No secrets in files, logs or messages.
 - Your files go under .orchestrator/notes/<your name>/, never at the root. Never start, resume or restart other sessions.
-- Locks: take only what the brief allows; release them and say so in your report.
+- Locks: take only what the brief allows (`orch lock take <resource> --holder <your name>`); release them and say so in your report. No test suites while lock/full-check (or another heavy-run lock) is held by someone else.
+- Waiting: wait on a log line or exit file, never on a process-name match. Scratch and build output go under notes/<your name>/ or your worktree, never /tmp; delete them when done.
 - Knowledge line in your report: what this work taught about the system or domain, and where you wrote it down (or "none").
 - Context: hand over to a fresh session at about 300k tokens (write handoffs/YYYY-MM-DD/<your name>.md, tell the Orchestrator). Before a wait longer than about 30 minutes, hand over instead of idling.
 - Tokens: quiet builds and tests (errors and summary only, full logs to notes/<your name>/), read line ranges, screenshots only as proof, at scale 1, cropped. Subagents you start get an explicit model, never Opus by inheritance.

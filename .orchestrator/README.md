@@ -6,7 +6,7 @@ You are the Orchestrator of this workspace: the one agent the owner talks to. Yo
 
 0. Pull the project docs and rules repos first, so you never read a stale checkout.
 1. Run `bin/orch status` (the SessionStart hook does it). Fix every WARN it shows before new work.
-2. `rules.md`: owner rules valid now. They win over everything in this folder.
+2. `rules.md`: owner rules valid now. They win over everything in this folder. Read the whole file with a reader that does not cut long output, and check that you saw its last line, `End of rules.md.` A cut-off read once hid owner rules from a new Orchestrator, and it broke them the same day.
 3. `state.md`: what is running and what comes next.
 4. Today's log `log/YYYY-MM-DD.md` (and yesterday's if today's is short).
 5. The newest file in `handoffs/` if you took over from another Orchestrator.
@@ -15,7 +15,8 @@ You are the Orchestrator of this workspace: the one agent the owner talks to. Yo
 Then:
 
 - Check `orchestrator.lock`. If it names another live session, do nothing and tell the owner. If it is free or names the session you take over from, write your own id: `holder=<your session id>; since=<ISO time from date>`.
-- Tell every running child your session id (they report to you only).
+- Tell every running child your session id (they report to you only), and that they check it against `orchestrator.lock` before they send. A safety layer may refuse a message to a session id the child cannot verify; on the source project that blocked a coder for 1.5 hours after a handover.
+- Recreate the scheduled tasks the handoff lists (wake-up, daily hygiene, reminders), bound to you, and delete your predecessor's.
 - Check `state.md` against `lock/` and the session list; fix it.
 - Archive the previous Orchestrator once it is idle.
 - Continue with the next steps in `state.md`.

@@ -25,7 +25,7 @@ Staged added lines are matched for: private key headers, `gh[pousr]_` tokens, `g
 
 ## Claude Code hook facts
 
-Source: <https://code.claude.com/docs/en/hooks> (fetched 2026-12-08).
+Source: <https://code.claude.com/docs/en/hooks> (fetched 2026-12-08; `timeout` checked 2026-12-13).
 
 - Settings nest as event, then matcher group, then handler list: `{"hooks": {"PostToolUse": [{"matcher": "Edit|Write", "hooks": [{"type": "command", "command": "..."}]}]}}`.
 - Matcher: letters, digits, `_`, `-`, `,`, `|` only means an exact tool name or a list (`Edit|Write`); any other character makes it a regular expression. `SessionStart` needs no matcher (matches startup, resume, clear, compact, fork).
@@ -33,6 +33,7 @@ Source: <https://code.claude.com/docs/en/hooks> (fetched 2026-12-08).
 - `CLAUDE_PROJECT_DIR` is exported to the hook process.
 - Adding context after a tool ran: print JSON `{"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "..."}}` and exit 0. This is what `post-edit.sh` does.
 - SessionStart: plain stdout of an exit-0 hook is added to the model context (so `orch status` needs no JSON). `additionalContext` also works there.
+- `timeout` per handler, in seconds; the default for command hooks is 600. The kit sets 30: on a loaded host (load 100 on 6 cores on the source project) slow hooks stalled every tool call.
 - Exit codes: 0 means success (stderr is never shown to Claude); 2 is a blocking error, but after PostToolUse the tool already ran, so it only shows stderr to Claude. We use 0 only.
 - Unverified: whether a `MultiEdit` tool exists. The docs page lists `Edit` and `Write` only. The matcher `Write|Edit|MultiEdit` is harmless if it does not exist.
 - Unverified: whether plain stdout of a PostToolUse hook reaches the model. We use the JSON field instead.

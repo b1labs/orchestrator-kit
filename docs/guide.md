@@ -138,6 +138,7 @@ Session length costs more than model choice. Every turn re-reads the whole conte
 - Final review by risk: Opus for security, architecture and large diffs, Sonnet for the rest.
 - Re-checks, research, triage, reading logs: cheaper models.
 - Never save on verification: live tests, design comparisons and the final review stay. Make them cheap to carry instead (results to files, one comparison image, short sessions).
+- Spending unused budget before a weekly reset is the owner's call: the Orchestrator proposes it, with the remaining share and the reset time, and waits for a yes.
 - Multi-agent setups use many times the tokens of a single chat (Anthropic measured about 15x for their research system). Log the cost of every archived session, keep a daily cost line in `state.md`, and agree with the owner what happens at 70 and 90 percent of the usage budget.
 
 ## 11. Safety rails
@@ -174,6 +175,14 @@ Session length costs more than model choice. Every turn re-reads the whole conte
 | Duplicate sessions after a restart | only the lock holder starts sessions; no auto-resume |
 | Coordination folder fills with run output (2 GB, 600 flat briefs) | notes/<child>/, briefs/<date>/, weekly retention |
 | Limits change often and contradict each other | one rewritten "Current limits" block at the top of rules.md |
+| A new Orchestrator breaks owner rules on day one (its start read of rules.md was cut off) | rules.md ends with a fixed last line; the start check confirms it was seen |
+| Children cannot reach a new Orchestrator (a safety layer refuses an unverified session id) | children check the new id against `orchestrator.lock` |
+| A coder's test suite runs during another's full check and fails timing tests | heavy runs take a lock (`lock/full-check`); briefs forbid suites while it is held |
+| Wait loops that never end (a `pgrep` loop matched itself and ran for 2 days) | wait on a log line or exit file |
+| Lock tools reject session ids as holders | holders are short lowercase child names |
+| Children run past the context limit between wake-ups | wake up about hourly while coders run |
+| A release blocked for hours by a full CI artifact quota | CI minutes and storage count as budget; retention times, cleanup before the quota |
+| The board looks full of work that is nearly done | filler bundles of half-done issues in free slots, a daily hygiene task |
 
 ## 14. Acceptance contracts and lean briefs
 
