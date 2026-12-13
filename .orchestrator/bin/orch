@@ -8,8 +8,8 @@
 #   orch compact rules                         read-only input for a compaction subagent
 #   orch log "<text>"                          append "- HH:MM <text>" to log/<today>.md
 #   orch lock show [<resource>]                show orchestrator.lock and lock/ files, or one resource
-#   orch lock take <resource> --holder <id> --issue <ref> [--dry-run]
-#   orch lock release <resource> --holder <id> [--dry-run]
+#   orch lock take <resource> --holder <name> --issue <ref> [--dry-run]
+#   orch lock release <resource> --holder <name> [--dry-run]
 #   orch clean [--dry-run]                     delete old notes/ entries that nothing references
 #   orch handover [--dry-run]                  strict check, then commit and push .orchestrator
 #   orch setup [--dry-run]                     register the git pre-commit hook and the Claude Code hooks (run once)
@@ -128,6 +128,10 @@ inbox_waiting() {
 }
 
 # ---- check ----
+# Last line of rules.md. A start read that does not show it was cut off (a truncated read once hid owner rules).
+RULES_END="End of rules.md."
+rules_last_line() { grep -v '^[[:space:]]*$' "$DIR/rules.md" | tail -n 1; }
+
 FINDINGS=()
 add() { FINDINGS+=("$1 $2"); }
 
@@ -136,6 +140,8 @@ check_sizes() {
   if [[ -f "$DIR/rules.md" ]]; then
     n=$(($(wc -l <"$DIR/rules.md")))
     ((n > RULES_MAX_LINES)) && add WARN "rules.md has $n lines (limit $RULES_MAX_LINES): compact it"
+    [[ "$(rules_last_line)" == "$RULES_END" ]] ||
+      add WARN "rules.md does not end with '$RULES_END': keep it as the last line (start check: you read the whole file only if you saw it)"
   else
     add WARN "rules.md is missing"
   fi
@@ -345,6 +351,8 @@ cmd_status() {
   }
   local waiting logn lf
   echo "orchestrator.lock: $(first_line "$DIR/orchestrator.lock")"
+  [[ -f "$DIR/rules.md" ]] &&
+    echo "rules.md: $(($(wc -l <"$DIR/rules.md"))) lines; read all of them: the last line is '$RULES_END'"
   cmd_check --brief
   # $((...)) strips the padding BSD wc puts before the number.
   waiting=$(($(inbox_waiting | wc -l)))
@@ -400,6 +408,9 @@ cmd_compact() {
 
 # ---- lock ----
 valid_resource() { [[ "$1" =~ ^[A-Za-z0-9._-]+$ && "$1" != README.md ]] || die "bad resource name '$1'"; }
+# Holders are short lowercase child names (the session id lives in state.md): tools that share
+# lock files often reject capitals, and a name reads better in the log.
+valid_holder() { [[ "$1" =~ ^[a-z0-9][a-z0-9._-]{0,63}$ ]] || die "bad holder '$1': use the child's short lowercase name (a-z 0-9 . _ -), not its session id"; }
 
 cmd_lock() {
   local sub="${1:-}"
@@ -450,8 +461,9 @@ cmd_lock() {
       fi
       ;;
     take)
-      [[ -n "$res" && -n "$holder" && -n "$issue" ]] || usage_error 'lock take needs <resource> --holder <id> --issue <ref>'
+      [[ -n "$res" && -n "$holder" && -n "$issue" ]] || usage_error 'lock take needs <resource> --holder <name> --issue <ref>'
       valid_resource "$res"
+      valid_holder "$holder"
       f="$DIR/lock/$res"
       cur="$(first_line "$f")"
       if [[ -n "$cur" && "$cur" != free && "$cur" != "holder=$holder;"* ]]; then
@@ -469,7 +481,7 @@ cmd_lock() {
       echo "lock/$res: $new"
       ;;
     release)
-      [[ -n "$res" && -n "$holder" ]] || usage_error 'lock release needs <resource> --holder <id>'
+      [[ -n "$res" && -n "$holder" ]] || usage_error 'lock release needs <resource> --holder <name>'
       valid_resource "$res"
       f="$DIR/lock/$res"
       cur="$(first_line "$f")"

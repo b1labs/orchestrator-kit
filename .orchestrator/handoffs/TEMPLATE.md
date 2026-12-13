@@ -26,4 +26,4 @@ Level: n -> n+1. .orchestrator/ committed and pushed: (commit) or why not.
 
 ## Do first
 
-- tell children your id, archive (old id) when idle, (anything time-critical).
+- tell children your id (they check it against orchestrator.lock), recreate the scheduled tasks bound to (old id) and delete them: (list with ids and schedules), archive (old id) when idle, (anything time-critical).

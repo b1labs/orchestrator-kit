@@ -10,6 +10,7 @@ setup: not done
 - Last commit and push of .orchestrator/: (time, ok or failing and why).
 - Context at last check: (tokens).
 - Lineage depth: (n of cap).
+- Scheduled tasks bound to this session: (wake-up, daily hygiene, reminders: id and schedule).
 
 ## Running children
 

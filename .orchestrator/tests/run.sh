@@ -65,6 +65,14 @@ expect "oversized rules fails --strict" 1 "$O" check --strict
 has "rules size reported" "rules.md has"
 expect "oversized rules without --strict exits 0" 0 "$O" check
 
+# 2b. rules.md end line (a cut-off start read must be visible)
+fixture
+expect "status names the rules end line" 0 "$O" status
+has "status shows end line" "the last line is 'End of rules.md.'"
+grep -v '^End of rules.md.$' "$F/rules.md" >"$F/rules.tmp" && mv "$F/rules.tmp" "$F/rules.md"
+expect "missing end line fails --strict" 1 "$O" check --strict
+has "end line reported" "does not end with 'End of rules.md.'"
+
 # 3. expired until, long rule
 fixture
 echo "- 2026-01-01 00:00 ASK: old rule until 2020-01-01" >>"$F/rules.md"
@@ -122,6 +130,8 @@ expect "lock release" 0 "$O" lock release db --holder a1
 expect "free after release" 0 "$O" lock show db
 has "shows free" "db: free"
 expect "bad resource name rejected" 1 "$O" lock take ../x --holder a --issue i
+expect "session-id holder rejected" 1 "$O" lock take db --holder Sess_01ABC --issue repo#3
+has "holder rule named" "short lowercase name"
 LOGF="$F/log/$(date +%F).md"
 if grep -qE '^- [0-9]{2}:[0-9]{2} Lock db taken by a1' "$LOGF"; then ok "lock change logged"; else bad "lock change logged" "$(cat "$LOGF" 2>/dev/null)"; fi
 rm -f "$LOGF"

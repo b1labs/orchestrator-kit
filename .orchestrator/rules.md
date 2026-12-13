@@ -45,3 +45,5 @@ Only with scope and end date. Format: `<session or person> may decide <scope> un
 ## Project specific
 
 - (add here)
+
+End of rules.md.

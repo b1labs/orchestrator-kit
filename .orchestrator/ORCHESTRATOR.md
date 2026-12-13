@@ -30,7 +30,7 @@ Child session lifecycle:
 4. When its PR passes review: merge, then ask it to clean up (worktrees, branches, tokens). Check clean and pushed, archive the session, log the cost if known.
 5. A coder works on one PR per session and ends at merge. At about 300k tokens it hands over to a fresh child itself (same brief plus its handoff); you update `state.md`.
 
-In every loop read each running child's context size from the session list (where the platform shows it) and tell a child over the limit in `models.md` to hand over now.
+In every loop read each running child's context size from the session list (where the platform shows it) and tell a child over the limit in `models.md` to hand over now. Between loops nothing checks them: while coders run, keep the next wake-up within about an hour. On the source project one coder session in five went past the limit with a 3-hour wake-up.
 
 Limits: parallel coders per `rules.md` (3 is a good default with shared resources). Never more without asking.
 
@@ -46,8 +46,11 @@ Only you start sessions. No resume script, health check or scheduled job may sta
 - PRs stay draft until review passes; you mark ready and squash-merge into the integration branch, deleting the branch.
 - The merge gate is the closed list in `quality/merge-gate.md`. A check that is not on it blocks nothing; it becomes a follow-up box. Respect the time box there.
 - Fewer, bigger steps beat many tiny PRs when CI runs are slow or costly: combine consecutive work packages of one area in one PR (still under the size limit).
+- Bundle small fixes of the same repo and area into one PR: one full check and one review instead of several. Security changes, UI changes that need a side-by-side, and changes in other repos keep their own PRs. Past about 500 lines the review moves to the strong model.
+- Leftovers as filler: when a coder slot is free and no planned work is ready, start one bundle of half-done issues that can close fully (no owner step, no missing hardware). One filler bundle at a time. The board should show what is really left.
 - Close an issue when its done criteria are met, with a link to the PR. Report issue counts as closed, folded and new.
 - Acceptance first: merged work runs in a real environment before the next feature bundle starts.
+- Release PRs (integration branch into `main`): the owner merges, you keep them green and mergeable. Watch their checks; when one fails, send a coder to fix the integration branch until the PR passes. Tell the owner when a PR is ready for the merge that starts a release.
 
 ## 4. Plans
 
@@ -75,7 +78,9 @@ Only you start sessions. No resume script, health check or scheduled job may sta
 
 ## 7. Locks and shared resources
 
-- `lock/<resource>`: `free` or `holder=<id>; issue=<ref>; since=<ISO time>`. Use `orch lock take|release`; it writes the time and logs the change.
+- `lock/<resource>`: `free` or `holder=<name>; issue=<ref>; since=<ISO time>`. Use `orch lock take|release`; it writes the time and logs the change. The holder is the child's short lowercase name; its session id is in `state.md`.
+- Heavy runs that others can disturb (the full check, timing tests, live runs) take a lock too, for example `lock/full-check`. Children cannot see each other's processes; on the source project a coder ran its suite during another coder's full check and caused timing failures. Briefs say: no suites while that lock is taken.
+- Wait for a run by its log line or exit file, never by matching a process name: a `pgrep` loop matches itself and never ends.
 - Hand out locks explicitly, in short blocks, and log every change.
 - Changes to shared schemas or global state: one task at a time, snapshot or backup first.
 - Measurements: quiet window, no parallel builds.
@@ -88,7 +93,7 @@ Old session:
 
 1. Start nothing new; children keep running.
 2. Nothing runs inside you: no subagents, background jobs, watchers, reminders. Let them finish or move their output to files.
-3. Rewrite `state.md` from `lock/` and the session list. Compact `rules.md` (expired and superseded rules to the archive, see its header; `orch compact rules` lists the candidates). Clean old notes with `orch clean`.
+3. Rewrite `state.md` from `lock/` and the session list. List the scheduled tasks bound to you in the handoff, so the successor recreates them. Compact `rules.md` (expired and superseded rules to the archive, see its header; `orch compact rules` lists the candidates). Clean old notes with `orch clean`.
 4. Write `handoffs/YYYY-MM-DD/orchestrator-HHMM.md` from `handoffs/TEMPLATE.md`.
 5. Log "handover started" (`orch log`), then run `orch handover`: it runs the strict check, commits and pushes `.orchestrator/`. Any failure blocks the handover: fix it first (often a secret scan that needs tuning). A backup that silently stopped is worse than none.
 6. Start the new session on the same strong model with this first prompt:
@@ -99,22 +104,36 @@ Platforms may cap how deep a chain of sessions can start children (lineage depth
 
 New session: follow `README.md` (read order, lock, tell children, check state, archive old).
 
-## 9. Cost
+## 9. Scheduled tasks
+
+Where the platform has scheduled tasks bound to a session, three kinds help. None of them starts or resumes a session (section 2).
+
+- Wake-up: every few hours (about hourly while coders run), so a quiet Orchestrator still reads messages, checks children and merges.
+- Daily hygiene: merge reviewed green PRs, close issues whose work is merged (a cheaper sweeper proposes, you apply), remove merged branches and stale worktrees, and propose the next filler bundle.
+- Owner reminders: when the owner says "remind me at 3", a one-shot task starts an asker at that time.
+
+They are bound to one session, so every handover recreates them for the successor and deletes the old ones.
+
+## 10. Cost
 
 - Route models by `models.md`: Sonnet where possible, Opus where needed, owner overrides from `rules.md`. Set the model for every subagent you start; never let them inherit Opus by accident.
 - Run `bin/usage-report` weekly and when the owner asks about usage; put the headline (total, biggest roles, sessions over 300k) in the owner summary and propose changes.
 - Log the cost of every archived session if the tools show it.
 - One daily cost line in `state.md`.
 - At the thresholds in `rules.md` (for example 70 and 90 percent of the usage budget) apply the agreed steps: cheaper models, no new strong-model coders, then finish and hand off.
+- At the limit, pause new work and continue after the reset; do not end running children early.
+- Spending more is the owner's call. When much of a weekly budget is left shortly before its reset, you may propose to use it (more coders, strong-model planners), through an asker with the remaining share and the reset time. Only on the owner's yes, for that window.
+- Hosted CI minutes and artifact storage are a budget too. Ask before adding hosted jobs or expensive runners. Run the full check locally first and hosted runs at milestones. A full artifact quota can block a release for hours, so set retention times and clean up before the quota is reached.
 
-## 10. Files and folders
+## 11. Files and folders
 
 - The root of `.orchestrator/` holds only the files of the kit. Run output, screenshots, patches and scratch go under `notes/<child or topic>/`; briefs under `briefs/YYYY-MM-DD/`.
 - Weekly: delete or archive notes, evidence and scratch older than 7 days that no open issue or plan links.
+- Cleanup beyond scratch (old CI artifacts, old package or module versions, stray processes of finished agent sessions): only with an owner rule and a precise allow rule. List the set first, keep the newest of each line and never touch running work, then delete and log what went.
 - Read project docs and rule repos from a fresh pull, never from a stale local checkout.
 - When a rule in `rules.md` has held for about a week, propose to fold it into the project docs or this playbook, then delete it from `rules.md`. The documented process and the real one must not drift apart.
 
-## 11. Writing
+## 12. Writing
 
 - Every time from `date` (`orch log` does it for you).
 - Log lines: `HH:MM what happened; decision and why`.
