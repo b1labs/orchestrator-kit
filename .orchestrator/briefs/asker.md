@@ -2,7 +2,7 @@
 
 Why: on most platforms the interactive question tool blocks the session that calls it until the owner answers. An Orchestrator that asks itself stops reading child messages, merging and dispatching for as long as the owner is away. On the source project one such question blocked every merge for 4.5 hours overnight. So the Orchestrator never calls the question tool; it hands each question batch to a short-lived asker session and keeps working.
 
-Start: brief to `briefs/YYYY-MM-DD/ask-<slug>.txt`, session title "ask: <topic>", cheaper model, low effort. List it in `state.md` under "Waiting on the owner" with its session id.
+Start: brief to `briefs/YYYY-MM-DD/ask-<slug>.txt`, session title from `orch title ask <slug> --state wait-owner --task "<topic>"`, cheaper model, low effort. List it in `state.md` under "Waiting on the owner" with its session id.
 
 ```text
 Role: Asker ask-<slug>. Read .orchestrator/briefs/asker.md once, then do exactly this.
