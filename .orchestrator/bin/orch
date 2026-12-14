@@ -10,7 +10,7 @@
 #   orch lock show [<resource>]                show orchestrator.lock and lock/ files, or one resource
 #   orch lock take <resource> --holder <name> --issue <ref> [--dry-run]
 #   orch lock release <resource> --holder <name> [--dry-run]
-#   orch title <role> <name> --state <state> [--ref <repo#n>] [--pr <n>] [--task "<words>"] [--tags]
+#   orch title <role> <name> --state <state> [--ref <repo#n>] [--pr <n|repo#n>] [--task "<words>"] [--tags]
 #                                              print a checked session title (or with --tags its tags as JSON)
 #   orch clean [--dry-run]                     delete old notes/ entries that nothing references
 #   orch handover [--dry-run]                  strict check, then commit and push .orchestrator
@@ -418,6 +418,20 @@ cmd_compact() {
 TITLE_ROLES="orch coder review plan design exec ask research triage discuss"
 TITLE_STATES="start working code check review fix ready merged wait-owner blocked handover idle done"
 
+# Child names (lock holders, session titles) are short lowercase names; the session id lives in
+# state.md. Tools that share lock files often reject capitals, and a name reads better in the log.
+valid_name() { # valid_name <what> <name>
+  [[ "$2" =~ ^[a-z0-9][a-z0-9._-]{0,63}$ && "$2" != session_* && "$2" != local_* ]] ||
+    die "bad $1 '$2': use the child's short lowercase name (a-z 0-9 . _ -), not its session id"
+}
+
+# Characters, not bytes, in every locale: drop UTF-8 continuation bytes, then count bytes.
+char_count() {
+  local LC_ALL=C
+  local s="${1//[$'\x80'-$'\xbf']/}"
+  echo "${#s}"
+}
+
 in_list() { # in_list <word> <space separated list>
   local w
   for w in $2; do [[ "$w" == "$1" ]] && return 0; done
@@ -462,8 +476,8 @@ cmd_title() {
   [[ -n "$role" && -n "$name" && -n "$state" ]] || usage_error 'title needs <role> <name> --state <state>'
   in_list "$role" "$TITLE_ROLES" || die "unknown role '$role' (roles: $TITLE_ROLES)"
   in_list "$state" "$TITLE_STATES" || die "unknown state '$state' (states: $TITLE_STATES)"
-  # Same rule as lock holders: the name is the child's short lowercase name; the Orchestrator uses its level (l3).
-  [[ "$name" =~ ^[a-z0-9][a-z0-9._-]{0,31}$ ]] || die "bad name '$name': short lowercase name (a-z 0-9 . _ -)"
+  # The Orchestrator uses its level (l3) as its name.
+  valid_name name "$name"
   [[ -z "$ref" || "$ref" =~ ^([A-Za-z0-9._-]+)?#[0-9]+(\+[0-9]+)?$ ]] || die "bad ref '$ref': want repo#123, #123 or repo#123+2"
   # --pr takes 248 or repo#248; the repo is shown only when --ref does not name one.
   local prrepo=""
@@ -472,23 +486,24 @@ cmd_title() {
     prrepo="${pr%%#*}"
     pr="${pr#*#}"
   fi
+  # A PR number from one repo next to an issue from another would print a PR that does not exist.
+  local refrepo="${ref%%#*}"
+  [[ -z "$prrepo" || -z "$refrepo" || "$prrepo" == "$refrepo" ]] || die "--ref names repo '$refrepo' but --pr names '$prrepo'"
+  [[ -z "$refrepo" ]] && refrepo="$prrepo"
   [[ "$task" != *"·"* ]] || die "the task must not contain '·'"
   if ((tags)); then
-    local repo="${ref%%#*}" out=""
-    [[ -z "$repo" ]] && repo="$prrepo"
+    # Same characters as a repo name, so the JSON needs no escaping.
+    [[ -z "$TITLE_PROJECT" || "$TITLE_PROJECT" =~ ^[A-Za-z0-9._-]+$ ]] || die "bad TITLE_PROJECT '$TITLE_PROJECT' in orch.conf: letters, digits . _ - only"
+    local out=""
     [[ -n "$TITLE_PROJECT" ]] && out="\"$TITLE_PROJECT\", "
     out="$out\"role:$role\""
-    [[ -n "$repo" ]] && out="$out, \"repo:$repo\""
+    [[ -n "$refrepo" ]] && out="$out, \"repo:$refrepo\""
     echo "[$out]"
     return 0
   fi
   # Once a PR exists it replaces the issue: the PR links the issue, and the title stays short.
   local r="$ref"
-  if [[ -n "$pr" ]]; then
-    local rp="${ref%%#*}"
-    [[ -z "$rp" ]] && rp="$prrepo"
-    r="$rp#$pr"
-  fi
+  [[ -n "$pr" ]] && r="$refrepo#$pr"
   local t
   case "$TITLE_STYLE" in
     minimal) t="$name $state${r:+ $r}" ;;
@@ -498,15 +513,14 @@ cmd_title() {
       ;;
     *) die "TITLE_STYLE must be compact or minimal, not '$TITLE_STYLE'" ;;
   esac
-  ((${#t} <= TITLE_MAX_CHARS)) || die "title has ${#t} chars (limit $TITLE_MAX_CHARS): shorten the task"
+  local n
+  n="$(char_count "$t")"
+  ((n <= TITLE_MAX_CHARS)) || die "title has $n chars (limit $TITLE_MAX_CHARS): shorten the task"
   echo "$t"
 }
 
 # ---- lock ----
 valid_resource() { [[ "$1" =~ ^[A-Za-z0-9._-]+$ && "$1" != README.md ]] || die "bad resource name '$1'"; }
-# Holders are short lowercase child names (the session id lives in state.md): tools that share
-# lock files often reject capitals, and a name reads better in the log.
-valid_holder() { [[ "$1" =~ ^[a-z0-9][a-z0-9._-]{0,63}$ ]] || die "bad holder '$1': use the child's short lowercase name (a-z 0-9 . _ -), not its session id"; }
 
 cmd_lock() {
   local sub="${1:-}"
@@ -559,7 +573,7 @@ cmd_lock() {
     take)
       [[ -n "$res" && -n "$holder" && -n "$issue" ]] || usage_error 'lock take needs <resource> --holder <name> --issue <ref>'
       valid_resource "$res"
-      valid_holder "$holder"
+      valid_name holder "$holder"
       f="$DIR/lock/$res"
       cur="$(first_line "$f")"
       if [[ -n "$cur" && "$cur" != free && "$cur" != "holder=$holder;"* ]]; then

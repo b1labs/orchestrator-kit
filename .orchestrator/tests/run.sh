@@ -366,6 +366,19 @@ expect "session id as name refused" 1 "$O" title coder Session_01X --state code
 expect "separator in task refused" 1 "$O" title coder x1 --state code --task "a · b"
 expect "overlong title refused" 1 "$O" title coder x1 --state code --task "$(printf 'w%.0s' $(seq 1 120))"
 expect "title needs a state" 2 "$O" title coder x1
+fixture
+a42="$(printf 'a%.0s' $(seq 1 42))"
+expect "60-char title fits" 0 "$O" title coder x1 --state code --task "$a42"
+expect "60 chars also under LC_ALL=C" 0 env LC_ALL=C "$O" title coder x1 --state code --task "$a42"
+expect "61-char title refused" 1 "$O" title coder x1 --state code --task "${a42}a"
+expect "umlauts count once under LC_ALL=C" 0 env LC_ALL=C "$O" title coder x1 --state code --task "$(printf 'ä%.0s' $(seq 1 42))"
+expect "ref and pr from different repos refused" 1 "$O" title coder x1 --state code --ref studio#1 --pr lib#2
+expect "pr repo matching ref accepted" 0 "$O" title coder x1 --state code --ref studio#1 --pr studio#2
+has "matching repos shown once" "coder x1 · code · studio#2"
+expect "lowercase session id as name refused" 1 "$O" title coder session_01abc --state code
+expect "session id as lock holder refused" 1 "$O" lock take db --holder local_abc --issue repo#1
+echo "TITLE_PROJECT='my \"x'" >>"$F/orch.conf"
+expect "project tag with a quote refused" 1 "$O" title coder x1 --state code --tags
 
 # 14b. usage-report: Orchestrator start prompts with a project name
 UR="$SRC/bin/usage-report"

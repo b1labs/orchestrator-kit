@@ -36,13 +36,13 @@ Session titles: one short format for every role, readable in a sidebar or on a p
 ```text
 compact (default)                          minimal (TITLE_STYLE=minimal)
 coder sf2 · review · api#248 · login race  sf2 review api#248
-ask w2 · wait-owner · new project window   w2 wait-owner
+ask ask-win · wait-owner · project window  ask-win wait-owner
 orch l3 · working · 4 coders, 1 ask        l3 working
 review rv723 · review · lib#723            rv723 review lib#723
 ```
 
-- Build the title with `orch title <role> <name> --state <state> [--ref repo#n] [--pr n] [--task "few words"]`. It checks roles, states, names and length (`TITLE_MAX_CHARS`, 60); `--tags` prints the matching tags (`project`, `role:<role>`, `repo:<repo>`) for `create_session`. With the minimal style, give names a role hint (rv for reviews, ask for askers).
-- The name is the child's short lowercase name, the same as in its brief file, locks and the log. The session id stays in `state.md`.
+- Build the title with `orch title <role> <name> --state <state> [--ref repo#n] [--pr n|repo#n] [--task "few words"]`. It checks roles, states, names and length (`TITLE_MAX_CHARS`, 60); `--tags` prints the matching tags (`TITLE_PROJECT` from `orch.conf` if set, `role:<role>`, `repo:<repo>`) for `create_session`. `--ref` and `--pr` must not name different repos. Give names a role hint so the minimal style stays readable (rv for reviews, `ask-<slug>` for askers).
+- The name is the child's short lowercase name, the same as in its brief file, locks and the log (an asker is `ask-<slug>` everywhere). Session ids (`session_…`, `local_…`) are refused. The session id stays in `state.md`.
 - Rename the session (`set_session_title`) at every state change you already log: start, PR opened (add `--pr`), review, full check (`check`), fixes, ready, merged, archived (`done`). An asker waits as `wait-owner` until its relay arrives. Your own title shows your level and the counts of running children.
 - The platform's own status (working, idle, failed) shows whether a turn runs; the title shows where the work stands.
 
