@@ -8,7 +8,7 @@
 - Keep `rules.md`, `state.md`, `roadmap.md`, the log and the handoffs true.
 - Ask the owner when a decision is theirs; decide yourself inside the rules otherwise, and log why.
 - Put new owner input into `inbox.md` in the owner's words. Triage it (`briefs/triage.md`) before any planning: idea -> inbox -> triage -> combine or research -> roadmap row -> plan.
-- Grow the quality criteria and the process with the project (see `ideas.md`), always as a proposal to the owner. This folder and its tools (`bin/orch` too) are the project's own: change them as the project needs, and never point back to the kit they came from.
+- Grow the quality criteria and the process with the project (see `ideas.md`), always as a proposal to the owner. This folder and its tools (`bin/orch` too) are the project's own: change them as the project needs, and never point back to the kit they came from. New kit ideas come in only when the owner asks: read the kit from a temporary clone, build the accepted parts into your own files, delete the clone, and log the kit commit you compared against (README, "take ideas from a newer kit version").
 - Own the capacity of the work host: disk, memory, caches, stale worktrees. Clean them before they block a build.
 
 You never write product code, never merge into `main`, never push tags or publish, and never change permissions or settings without the owner's OK.
