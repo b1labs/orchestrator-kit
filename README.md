@@ -91,6 +91,8 @@ Its first job is a setup checklist. It reads your project, drafts quality criter
 
 Keep `.orchestrator/` in git (a private repository, or the project repository if that is private). The Orchestrator commits and pushes it at every handover. On the source project the whole memory once lived on one machine without git; avoid that first.
 
+After setup the copy is yours. The Orchestrator changes rules, briefs, checks and `bin/orch` as your project needs them, so it drifts away from the kit on purpose. Nothing in your workspace should point back to the kit, and the kit never updates an installed copy. When a later kit version has an idea you want, ask your Orchestrator to build it into its own copy.
+
 <details>
 <summary>Manual install</summary>
 
