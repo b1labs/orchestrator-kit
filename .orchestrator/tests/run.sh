@@ -338,6 +338,48 @@ expect "roadmap-html --out writes a file" 0 python3 "$RH" --in "$SRC/roadmap.md"
 if grep -q '<!doctype html>' "$TMP/r.html"; then ok "out file is a full page"; else bad "out file is a full page"; fi
 expect "roadmap-html fails on a missing file" 1 python3 "$RH" --in "$TMP/none.md"
 
+# 14a. session titles
+fixture
+expect "title coder" 0 "$O" title coder sf2 --state review --ref studio#247 --pr 248 --task "test race"
+has "title format, PR replaces issue" "coder sf2 · review · studio#248 · test race"
+expect "title asker without ref" 0 "$O" title ask w2 --state wait-owner --task "new project window"
+has "asker title" "ask w2 · wait-owner · new project window"
+expect "title pr with repo" 0 "$O" title review rv7 --state review --pr lib#723
+has "pr repo shown" "review rv7 · review · lib#723"
+expect "title tags" 0 "$O" title coder sf2 --state code --ref studio#247 --tags
+has "tags json" '["role:coder", "repo:studio"]'
+echo "TITLE_PROJECT='acme'" >>"$F/orch.conf"
+expect "project stays out of the title" 0 "$O" title orch l3 --state working --task "4 coders"
+has "no project in title" "orch l3 · working · 4 coders"
+hasnt "project not shown" "acme"
+expect "project in tags" 0 "$O" title coder sf2 --state code --ref api#1 --tags
+has "project tag" '["acme", "role:coder", "repo:api"]'
+echo "TITLE_STYLE=minimal" >>"$F/orch.conf"
+expect "minimal title" 0 "$O" title coder sf2 --state review --ref studio#247 --pr 248 --task "test race"
+has "minimal format" "sf2 review studio#248"
+hasnt "minimal has no task" "test race"
+echo "TITLE_STYLE=wide" >>"$F/orch.conf"
+expect "unknown style refused" 1 "$O" title coder sf2 --state code
+expect "unknown role refused" 1 "$O" title boss x1 --state code
+expect "unknown state refused" 1 "$O" title coder x1 --state lazy
+expect "session id as name refused" 1 "$O" title coder Session_01X --state code
+expect "separator in task refused" 1 "$O" title coder x1 --state code --task "a · b"
+expect "overlong title refused" 1 "$O" title coder x1 --state code --task "$(printf 'w%.0s' $(seq 1 120))"
+expect "title needs a state" 2 "$O" title coder x1
+fixture
+a42="$(printf 'a%.0s' $(seq 1 42))"
+expect "60-char title fits" 0 "$O" title coder x1 --state code --task "$a42"
+expect "60 chars also under LC_ALL=C" 0 env LC_ALL=C "$O" title coder x1 --state code --task "$a42"
+expect "61-char title refused" 1 "$O" title coder x1 --state code --task "${a42}a"
+expect "umlauts count once under LC_ALL=C" 0 env LC_ALL=C "$O" title coder x1 --state code --task "$(printf 'ä%.0s' $(seq 1 42))"
+expect "ref and pr from different repos refused" 1 "$O" title coder x1 --state code --ref studio#1 --pr lib#2
+expect "pr repo matching ref accepted" 0 "$O" title coder x1 --state code --ref studio#1 --pr studio#2
+has "matching repos shown once" "coder x1 · code · studio#2"
+expect "lowercase session id as name refused" 1 "$O" title coder session_01abc --state code
+expect "session id as lock holder refused" 1 "$O" lock take db --holder local_abc --issue repo#1
+echo "TITLE_PROJECT='my \"x'" >>"$F/orch.conf"
+expect "project tag with a quote refused" 1 "$O" title coder x1 --state code --tags
+
 # 14b. usage-report: Orchestrator start prompts with a project name
 UR="$SRC/bin/usage-report"
 orch_role() { # orch_role <prompt>: prints True when usage-report would count it as the Orchestrator

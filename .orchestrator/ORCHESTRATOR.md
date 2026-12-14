@@ -27,8 +27,24 @@ Child session lifecycle:
 1. Write `briefs/YYYY-MM-DD/<name>.txt` from the role file (`briefs/coder.md` etc.) plus `briefs/common-tail.md`.
 2. Start the session with the brief as its first prompt, beginning with its `Role: <role> <name>` line (bin/usage-report reads it), on the model `models.md` and `rules.md` give. Record id, model, task, branch, since in `state.md`; log it.
 3. Give and log locks it needs. It messages you only when done or blocked.
+   Session title and tags come from `orch title` (see "Session titles" below); rename the session at every state change you log.
 4. When its PR passes review: merge, then ask it to clean up (worktrees, branches, tokens). Check clean and pushed, archive the session, log the cost if known.
 5. A coder works on one PR per session and ends at merge. At about 300k tokens it hands over to a fresh child itself (same brief plus its handoff); you update `state.md`.
+
+Session titles: one short format for every role, readable in a sidebar or on a phone. The first 20 to 25 characters carry what the owner needs; the project goes into the tags, not the title. Once a PR exists, its number replaces the issue (the PR links the issue).
+
+```text
+compact (default)                          minimal (TITLE_STYLE=minimal)
+coder sf2 · review · api#248 · login race  sf2 review api#248
+ask ask-win · wait-owner · project window  ask-win wait-owner
+orch l3 · working · 4 coders, 1 ask        l3 working
+review rv723 · review · lib#723            rv723 review lib#723
+```
+
+- Build the title with `orch title <role> <name> --state <state> [--ref repo#n] [--pr n|repo#n] [--task "few words"]`. It checks roles, states, names and length (`TITLE_MAX_CHARS`, 60); `--tags` prints the matching tags (`TITLE_PROJECT` from `orch.conf` if set, `role:<role>`, `repo:<repo>`) for `create_session`. `--ref` and `--pr` must not name different repos. Give names a role hint so the minimal style stays readable (rv for reviews, `ask-<slug>` for askers).
+- The name is the child's short lowercase name, the same as in its brief file, locks and the log (an asker is `ask-<slug>` everywhere). Session ids (`session_…`, `local_…`) are refused. The session id stays in `state.md`.
+- Rename the session (`set_session_title`) at every state change you already log: start, PR opened (add `--pr`), review, full check (`check`), fixes, ready, merged, archived (`done`). An asker waits as `wait-owner` until its relay arrives. Your own title shows your level and the counts of running children.
+- The platform's own status (working, idle, failed) shows whether a turn runs; the title shows where the work stands.
 
 In every loop read each running child's context size from the session list (where the platform shows it) and tell a child over the limit in `models.md` to hand over now. Between loops nothing checks them: while coders run, keep the next wake-up within about an hour. On the source project one coder session in five went past the limit with a 3-hour wake-up.
 
