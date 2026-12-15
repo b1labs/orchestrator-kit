@@ -185,6 +185,7 @@ Session length costs more than model choice. Every turn re-reads the whole conte
 | Children run past the context limit between wake-ups | wake up about hourly while coders run |
 | A release blocked for hours by a full CI artifact quota | CI minutes and storage count as budget; retention times, cleanup before the quota |
 | The session list cannot be read (9 title formats in 3 days, no state) | one short title format from `orch title` (project in the tags), renamed at every state change |
+| The Orchestrator itself becomes the biggest cost (100 calls an hour, a full context every hour) | log lines in the same command as the action, children's verdict lines instead of full output, no polling loops, calls per hour reported at handover |
 | The board looks full of work that is nearly done | filler bundles of half-done issues in free slots, a daily hygiene task |
 
 ## 14. Acceptance contracts and lean briefs
