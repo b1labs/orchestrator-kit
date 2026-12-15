@@ -19,6 +19,7 @@ Everything that must survive lives in files or on GitHub. Context windows are tr
 | Reviewer | by risk, fresh context | one wide review against the quality criteria | editing code, reading the author's conclusions first |
 | Re-check (rare) | cheaper model, fresh context | checks only the fix delta when a fix changed the design | re-reviewing everything |
 | Researcher | cheaper model, read-only | web and hands-on research with sources | editing repos |
+| Starter | cheaper model, started once by the owner | starts every Orchestrator on the lock holder's request, so the chain stays at depth 1 | starting anything on its own, writing files |
 | Asker | cheaper model, low effort, one per topic | shows the owner the context, asks the question batch, relays the answers verbatim | deciding, interpreting, any other tool |
 
 ## 3. Sessions or subagents
@@ -73,7 +74,7 @@ How (details in `.orchestrator/ORCHESTRATOR.md`):
 2. Nothing may run inside the old session: no subagents, background jobs, watchers or reminders.
 3. Rewrite `state.md` from real sources (lock files, session list).
 4. Write `handoffs/<date>/orchestrator-<hhmm>.md`.
-5. Start a new session on the same strong model with the standard first prompt.
+5. Ask the starter to start the new session (`briefs/starter.md`); without one, start it yourself on the same strong model with the standard first prompt.
 6. The new session writes its id into `orchestrator.lock`, tells every child its id, checks `state.md`, and archives the old session when it is idle.
 
 What the new session reads: `rules.md`, `state.md`, today's log, the handoff file. That is usually 20 to 60k tokens instead of hundreds of thousands of old tool output.
@@ -173,6 +174,7 @@ Session length costs more than model choice. Every turn re-reads the whole conte
 | Docs describe an old process | fold stable rules into the docs weekly; pull before reading |
 | Merges drown in extra checks | closed merge gate list, time box |
 | Duplicate sessions after a restart | only the lock holder starts sessions; no auto-resume |
+| The handover chain hits the platform's depth limit about daily and the owner restarts it | a starter session at depth 0 starts every Orchestrator; coders ask the Orchestrator for successors |
 | Coordination folder fills with run output (2 GB, 600 flat briefs) | notes/<child>/, briefs/<date>/, weekly retention |
 | Limits change often and contradict each other | one rewritten "Current limits" block at the top of rules.md |
 | A new Orchestrator breaks owner rules on day one (its start read of rules.md was cut off) | rules.md ends with a fixed last line; the start check confirms it was seen |

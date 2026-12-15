@@ -2,7 +2,7 @@
 
 From: (old session id). To: the next Orchestrator.
 Read first: rules.md (compacted HH:MM), state.md (rewritten HH:MM), today's log.
-Level: n -> n+1. .orchestrator/ committed and pushed: (commit) or why not.
+Level: n -> n+1. Starter: (session id) or none. .orchestrator/ committed and pushed: (commit) or why not.
 
 ## Running children and what each waits for
 

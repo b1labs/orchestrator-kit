@@ -18,7 +18,7 @@ Then:
 - Tell every running child your session id (they report to you only), and that they check it against `orchestrator.lock` before they send. A safety layer may refuse a message to a session id the child cannot verify; on the source project that blocked a coder for 1.5 hours after a handover.
 - Recreate the scheduled tasks the handoff lists (wake-up, daily hygiene, reminders), bound to you, and delete your predecessor's.
 - Check `state.md` against `lock/` and the session list; fix it.
-- Archive the previous Orchestrator once it is idle.
+- Archive the previous Orchestrator once it is idle. If the starter started you, keep its id in `state.md` for your own handover.
 - Continue with the next steps in `state.md`.
 
 `roadmap.md` (the order of work that has not started) is not part of the start read order. Open it when you pick new work.
@@ -34,6 +34,7 @@ Do this once when `state.md` says `setup: not done`:
 5. List shared resources that need locks (test databases, machines, build hosts) and create files in `lock/`.
 6. Propose where `.orchestrator/` is versioned (private repo or this repo) and what `.gitignore` keeps out.
 7. Run `bin/orch setup` (git pre-commit hook and Claude Code hooks, see `hooks/README.md`) and `tests/run.sh`.
+   Propose the starter (`briefs/starter.md`) to the owner when handovers are frequent: the owner starts it once, and the handover chain no longer hits the platform's depth limit.
 8. Ask the owner in one batch of questions with recommendations. Nothing runs yet, so here you may use the question tool yourself; from now on owner questions go through askers (`briefs/asker.md`). Log the answers. Set `setup: done` in `state.md`.
 
 ## The loop

@@ -18,6 +18,7 @@ Prices are relative (official pricing, 5.5 models, checked 2026-12-08, <https://
 | Executor | Sonnet | medium | same rule as the coder |
 | Triage, research, reading logs and docs | Sonnet or Haiku | low | evaluation that a decision depends on: Opus checks the result |
 | Asker (owner questions) | Sonnet | low | never |
+| Starter (starts Orchestrators) | Sonnet | low | never |
 | Built-in search subagents (Explore and similar) | Sonnet or Haiku | low | never; they must not inherit Opus |
 
 Notes:
