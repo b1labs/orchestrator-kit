@@ -8,5 +8,5 @@
 - Locks: take only what the brief allows (`orch lock take <resource> --holder <your name>`); release them and say so in your report. No test suites while lock/full-check (or another heavy-run lock) is held by someone else.
 - Waiting: wait on a log line or exit file, never on a process-name match. Scratch and build output go under notes/<your name>/ or your worktree, never /tmp; delete them when done.
 - Knowledge line in your report: what this work taught about the system or domain, and where you wrote it down (or "none").
-- Context: hand over to a fresh session at about 300k tokens (write handoffs/YYYY-MM-DD/<your name>.md, tell the Orchestrator). Before a wait longer than about 30 minutes, hand over instead of idling.
+- Context: hand over at about 300k tokens: write handoffs/YYYY-MM-DD/<your name>.md and ask the Orchestrator to start your successor (never start it yourself: each self-started successor adds one lineage depth). Before a wait longer than about 30 minutes, hand over instead of idling.
 - Tokens: quiet builds and tests (errors and summary only, full logs to notes/<your name>/), read line ranges, screenshots only as proof, at scale 1, cropped. Subagents you start get an explicit model, never Opus by inheritance.

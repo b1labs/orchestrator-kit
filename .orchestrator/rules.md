@@ -36,7 +36,7 @@ Only with scope and end date. Format: `<session or person> may decide <scope> un
 ## Sessions and handover
 
 - YYYY-MM-DD HH:MM ASK: one Orchestrator at a time (orchestrator.lock). Children ask the Orchestrator, never the owner.
-- YYYY-MM-DD HH:MM ASK: no script, health check or scheduled job starts or resumes agent sessions on its own; only the lock holder starts sessions.
+- YYYY-MM-DD HH:MM ASK: no script, health check or scheduled job starts or resumes agent sessions on its own; only the lock holder starts sessions, and the starter starts Orchestrators on the lock holder's request.
 
 ## Reviews
 

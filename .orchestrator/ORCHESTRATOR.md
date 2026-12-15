@@ -29,7 +29,7 @@ Child session lifecycle:
 3. Give and log locks it needs. It messages you only when done or blocked.
    Session title and tags come from `orch title` (see "Session titles" below); rename the session at every state change you log.
 4. When its PR passes review: merge, then ask it to clean up (worktrees, branches, tokens). Check clean and pushed, archive the session, log the cost if known.
-5. A coder works on one PR per session and ends at merge. At about 300k tokens it hands over to a fresh child itself (same brief plus its handoff); you update `state.md`.
+5. A coder works on one PR per session and ends at merge. At about 300k tokens it writes its handoff and asks you for a successor; you start it (same brief plus its handoff) and update `state.md`. A coder that starts its own successor adds one lineage depth per handover.
 
 Session titles: one short format for every role, readable in a sidebar or on a phone. The first 20 to 25 characters carry what the owner needs; the project goes into the tags, not the title. Once a PR exists, its number replaces the issue (the PR links the issue).
 
@@ -50,7 +50,7 @@ In every loop read each running child's context size from the session list (wher
 
 Limits: parallel coders per `rules.md` (3 is a good default with shared resources). Never more without asking.
 
-Only you start sessions. No resume script, health check or scheduled job may start or resume a session on its own: on the source project such automation started second copies of running coders, and the owner had to stop everything. After a restart, check the session list and decide per session.
+Only you start sessions; the one exception is the starter (`briefs/starter.md`), which starts Orchestrators on your request. No resume script, health check or scheduled job may start or resume a session on its own: on the source project such automation started second copies of running coders, and the owner had to stop everything. After a restart, check the session list and decide per session.
 
 ## 3. Bundles, issues, PRs
 
@@ -112,11 +112,11 @@ Old session:
 3. Rewrite `state.md` from `lock/` and the session list. List the scheduled tasks bound to you in the handoff, so the successor recreates them. Compact `rules.md` (expired and superseded rules to the archive, see its header; `orch compact rules` lists the candidates). Clean old notes with `orch clean`.
 4. Write `handoffs/YYYY-MM-DD/orchestrator-HHMM.md` from `handoffs/TEMPLATE.md`.
 5. Log "handover started" (`orch log`), then run `orch handover`: it runs the strict check, commits and pushes `.orchestrator/`. Any failure blocks the handover: fix it first (often a secret scan that needs tuning). A backup that silently stopped is worse than none.
-6. Start the new session on the same strong model with this first prompt:
+6. Ask the starter (`briefs/starter.md`, its id is in `state.md`) with one message: `start <handoff path>`. It starts the new session on the strong model. Without a starter, or if it does not answer within about 10 minutes, start the new session yourself with this first prompt:
    "You are the new Orchestrator. Read .orchestrator/README.md and follow it. Handoff: handoffs/<file>. Previous Orchestrator: <old id>."
 7. When the new session holds the lock: forward late messages to it and go idle. It archives you.
 
-Platforms may cap how deep a chain of sessions can start children (lineage depth). A relay that hands over every few hours reaches that cap within a day. Track the depth in `state.md`; a few levels before the cap, ask the owner to start the next Orchestrator from a top-level session (or use a scheduled task that starts a fresh top-level session) at the next natural break.
+Platforms may cap how deep a chain of sessions can start children (lineage depth). A relay where each Orchestrator starts the next reaches that cap within a day. The starter removes the problem: it sits at depth 0 and starts every Orchestrator at depth 1. Without a starter, track the depth in `state.md` and, a few levels before the cap, ask the owner to start the next Orchestrator from a top-level session.
 
 New session: follow `README.md` (read order, lock, tell children, check state, archive old).
 
