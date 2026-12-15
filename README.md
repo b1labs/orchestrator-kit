@@ -90,6 +90,8 @@ You are the Orchestrator. Read .orchestrator/README.md and start.
 
 Its first job is a setup checklist. It reads your project, drafts quality criteria and a merge gate for your stack, proposes the first rules, and asks you everything in one batch of questions with recommendations. From then on you just talk to it.
 
+Once handovers happen every few hours, start the starter too: one more session on a cheap model, with the prompt in [`briefs/starter.md`](.orchestrator/briefs/starter.md). From then on it starts every new Orchestrator, and you never restart the chain by hand.
+
 Keep `.orchestrator/` in git (a private repository, or the project repository if that is private). The Orchestrator commits and pushes it at every handover. On the source project the whole memory once lived on one machine without git; avoid that first.
 
 After setup the copy is yours. The Orchestrator changes rules, briefs, checks and `bin/orch` as your project needs them, so it drifts away from the kit on purpose. Nothing in your workspace should point back to the kit, and the kit never updates an installed copy. To take ideas from a newer kit version, paste this to your Orchestrator:
@@ -138,6 +140,7 @@ The Orchestrator runs these itself; hooks run some of them automatically.
 | `orch status` | runs at every session start: who holds the lock, what needs attention, ideas waiting for triage |
 | `orch check` | file sizes, expired temporary rules, lock formats, stray files, uncommitted memory |
 | `orch compact rules` | lists the rules that can be archived, as input for a cleanup agent |
+| `orch title` | one short session title format (`coder sf2 · review · api#248 · login race`) and its tags, checked against fixed roles and states |
 | `orch log`, `orch lock` | log lines with the real time, locks on shared test machines or databases |
 | `orch clean` | removes old scratch notes that nothing links to any more |
 | `orch handover` | final check, then commit and push the memory; a failure stops the handover |
@@ -145,7 +148,7 @@ The Orchestrator runs these itself; hooks run some of them automatically.
 | `roadmap-html` | renders `roadmap.md` (or any kit Markdown file) to one self-contained HTML page for the owner |
 | `usage-report` | where the tokens went: by role, model, context size and session |
 
-Hooks warn inside a session and never block in the middle of work. Blocking only happens at handover and in the git pre-commit hook, which also scans for leaked secrets. Nothing in the kit starts or resumes agent sessions on its own. Install details: [`hooks/README.md`](.orchestrator/hooks/README.md).
+Hooks warn inside a session and never block in the middle of work. Blocking only happens at handover and in the git pre-commit hook, which also scans for leaked secrets. Nothing in the kit starts or resumes agent sessions on its own; the starter starts an Orchestrator only when the current one asks. Install details: [`hooks/README.md`](.orchestrator/hooks/README.md).
 
 The tools run on Linux and macOS (including the stock bash 3.2 and BSD tools there). They need git, and jq or python3 for the hooks; `usage-report` needs python3.
 
