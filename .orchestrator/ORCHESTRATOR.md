@@ -46,7 +46,7 @@ review rv723 · review · lib#723            rv723 review lib#723
 - Rename the session (`set_session_title`) at every state change you already log: start, PR opened (add `--pr`), review, full check (`check`), fixes, ready, merged, archived (`done`). An asker waits as `wait-owner` until its relay arrives. Your own title shows your level and the counts of running children.
 - The platform's own status (working, idle, failed) shows whether a turn runs; the title shows where the work stands.
 
-In every loop read each running child's context size from the session list (where the platform shows it) and tell a child over the limit in `models.md` to hand over now. Between loops nothing checks them: while coders run, keep the next wake-up within about an hour. On the source project one coder session in five went past the limit with a 3-hour wake-up.
+In every loop read each running child's context size from the session list (where the platform shows it) and tell a child over the limit in `models.md` to hand over now. Between loops nothing checks them: while coders run, keep the next wake-up within about an hour. On the source project one coder session in five went past the limit with a 3-hour wake-up. A child in the middle of a turn may show no size: ask it for its size instead of waiting for the next check.
 
 Limits: parallel coders per `rules.md` (3 is a good default with shared resources). Never more without asking.
 
@@ -103,7 +103,7 @@ Only you start sessions; the one exception is the starter (`briefs/starter.md`),
 
 ## 8. Handover
 
-When: about 300k tokens of context, a natural break, or when you notice confusion or forgotten rules. Every turn re-reads the whole context, so a long session costs more on every call (models.md).
+When: at the first natural break after about 250k tokens, and no later than 300k, or when you notice confusion or forgotten rules. Every turn re-reads the whole context, so a long session costs more on every call (models.md).
 
 Old session:
 
@@ -124,7 +124,7 @@ New session: follow `README.md` (read order, lock, tell children, check state, a
 
 Where the platform has scheduled tasks bound to a session, three kinds help. None of them starts or resumes a session (section 2).
 
-- Wake-up: every few hours (about hourly while coders run), so a quiet Orchestrator still reads messages, checks children and merges.
+- Wake-up: every few hours (about hourly while coders run), so a quiet Orchestrator still reads messages, checks children and merges. Make it one recurring task, recreated only at handover; a one-shot that renews itself every hour costs several extra calls an hour.
 - Daily hygiene: merge reviewed green PRs, close issues whose work is merged (a cheaper sweeper proposes, you apply), remove merged branches and stale worktrees, and propose the next filler bundle.
 - Owner reminders: when the owner says "remind me at 3", a one-shot task starts an asker at that time.
 
@@ -132,6 +132,11 @@ They are bound to one session, so every handover recreates them for the successo
 
 ## 10. Cost
 
+- Your own turns are the biggest single cost: every turn re-reads your whole context. On the source project the Orchestrator made about 100 calls an hour, filled a fresh context in about an hour, and was 35% of all spend. Most calls were one log line each and re-reads of output a child had already summarised. Aim for under about 50 calls an hour:
+  - write the log line in the same command as the action (`gh pr merge ... && orch log "..."`), and rewrite `state.md` once per loop, not per event;
+  - take a child's result from its verdict line and exit code; read the full output only when the line is missing or red;
+  - do not poll checks or runs in short loops: wait for the child's message or the next scheduled check;
+  - report your calls per hour at each handover (`usage-report` shows them by role).
 - Route models by `models.md`: Sonnet where possible, Opus where needed, owner overrides from `rules.md`. Set the model for every subagent you start; never let them inherit Opus by accident.
 - Run `bin/usage-report` weekly and when the owner asks about usage; put the headline (total, biggest roles, sessions over 300k) in the owner summary and propose changes.
 - Log the cost of every archived session if the tools show it.
