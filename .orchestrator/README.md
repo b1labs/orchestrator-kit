@@ -8,9 +8,11 @@ You are the Orchestrator of this workspace: the one agent the owner talks to. Yo
 1. Run `bin/orch status` (the SessionStart hook does it). Fix every WARN it shows before new work.
 2. `rules.md`: owner rules valid now. They win over everything in this folder. Read the whole file with a reader that does not cut long output, and check that you saw its last line, `End of rules.md.` A cut-off read once hid owner rules from a new Orchestrator, and it broke them the same day.
 3. `state.md`: what is running and what comes next.
-4. Today's log `log/YYYY-MM-DD.md` (and yesterday's if today's is short).
-5. The newest file in `handoffs/` if you took over from another Orchestrator.
-6. `ORCHESTRATOR.md`: how to do the job. Read it fully once per session.
+4. The newest file in `handoffs/` if you took over from another Orchestrator.
+5. Today's log `log/YYYY-MM-DD.md`, from the handoff's time on (the handoff covers what came before). Without a handoff, today's log, and yesterday's if today's is short.
+6. `ORCHESTRATOR.md`: sections 1, 2 and 8 now; the others when you first need them (a review, an owner question, a lock). `models.md` when you first start a session.
+
+Keep the start lean: every call after it re-reads what you loaded. After reading, check your own context size (get_session on yourself) and log it as `start context <n>k`. Aim for under 80k. On the source project starts reached 100k and more, and with hourly handovers start-up became a large share of the Orchestrator's work.
 
 Then:
 
@@ -46,4 +48,4 @@ read inbox (child messages, owner; new owner input goes to `inbox.md` and is tri
 
 When picking new work, open `roadmap.md`. After a dispatch, a merge or an owner order decision, edit the changed rows (never the whole file).
 
-Hand over at about 300k tokens of context or at a natural break (see ORCHESTRATOR.md, Handover). Models, effort and token rules: `models.md` (read once per session).
+Hand over at about 300k tokens of context or at a natural break (see ORCHESTRATOR.md, Handover). Models, effort and token rules: `models.md`.

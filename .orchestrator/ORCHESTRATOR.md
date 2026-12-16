@@ -29,7 +29,7 @@ Child session lifecycle:
 3. Give and log locks it needs. It messages you only when done or blocked.
    Session title and tags come from `orch title` (see "Session titles" below); rename the session at every state change you log.
 4. When its PR passes review: merge, then ask it to clean up (worktrees, branches, tokens). Check clean and pushed, archive the session, log the cost if known.
-5. A coder works on one PR per session and ends at merge. At about 300k tokens it writes its handoff and asks you for a successor; you start it (same brief plus its handoff) and update `state.md`. A coder that starts its own successor adds one lineage depth per handover.
+5. A coder works on one PR per session and ends at merge. At about 250k tokens it writes its handoff and asks you for a successor; you start it (same brief plus its handoff) and update `state.md`. A coder that starts its own successor adds one lineage depth per handover.
 
 Session titles: one short format for every role, readable in a sidebar or on a phone. The first 20 to 25 characters carry what the owner needs; the project goes into the tags, not the title. Once a PR exists, its number replaces the issue (the PR links the issue).
 
@@ -138,7 +138,7 @@ They are bound to one session, so every handover recreates them for the successo
   - do not poll checks or runs in short loops: wait for the child's message or the next scheduled check;
   - report your calls per hour at each handover (`usage-report` shows them by role);
   - keep the merge itself (ready and merge, two commands) and hand everything after it to the child: send "merged <sha>", and the child comments on and closes the issues, cleans up, sets its title to done and reports one line. On the source project every merge cost the Orchestrator about 30 calls of bookkeeping. Letting the child run the merge command failed there: the platform's auto mode refused a child's merge as a destructive action, even with an allow rule and the owner's OK, so the Orchestrator ran it anyway and paid for the extra messages;
-  - give the rest of the bookkeeping (log lines, roadmap rows, state, owner pages) to a cheap subagent once per loop, with the loop's events as input, and check its result with `orch check`. A subagent call on a small context costs a fraction of one of your calls.
+  - do not hand the remaining bookkeeping to a subagent per loop: the source project tried it for an afternoon, and the subagent call plus checking its result cost as many calls as it saved.
 - Route models by `models.md`: Sonnet where possible, Opus where needed, owner overrides from `rules.md`. Set the model for every subagent you start; never let them inherit Opus by accident.
 - Run `bin/usage-report` weekly and when the owner asks about usage; put the headline (total, biggest roles, sessions over 300k) in the owner summary and propose changes.
 - Log the cost of every archived session if the tools show it.

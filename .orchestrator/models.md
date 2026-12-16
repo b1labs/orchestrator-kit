@@ -38,7 +38,7 @@ A session does not start empty. System prompt, tools and CLAUDE.md come to about
 | Session | Hand over or end at |
 |---|---|
 | Orchestrator | about 300k, or at a natural break |
-| Coder, executor | about 300k; one PR per session, the session ends at merge |
+| Coder, executor | about 250k, at the next step (300k was overrun by up to a third); one PR per session, the session ends at merge |
 | Reviewer, planner, analyst | one result per session; no second task |
 
 On the source project coders ran to 650k to 960k. A replay of their real token logs, with a 100k start for every fresh session and the handover cost included, showed savings of about 18 to 19 percent for limits between 250k and 300k, and less above that (14 percent at 400k). Lower limits do not save more, because each handover pays the start again.
