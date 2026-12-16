@@ -136,7 +136,9 @@ They are bound to one session, so every handover recreates them for the successo
   - write the log line in the same command as the action (`gh pr merge ... && orch log "..."`), and rewrite `state.md` once per loop, not per event;
   - take a child's result from its verdict line and exit code; read the full output only when the line is missing or red;
   - do not poll checks or runs in short loops: wait for the child's message or the next scheduled check;
-  - report your calls per hour at each handover (`usage-report` shows them by role).
+  - report your calls per hour at each handover (`usage-report` shows them by role);
+  - hand the mechanical part of a merge to the child where the platform lets children run the merge command: you check the verdict line and the review and send "merge GO <head sha>"; the child marks the PR ready, merges with the head-commit guard, comments on and closes the issues, cleans up, sets its title to done and reports one line. The decision stays yours. On the source project every merge cost the Orchestrator about 30 calls of bookkeeping;
+  - give the rest of the bookkeeping (log lines, roadmap rows, state, owner pages) to a cheap subagent once per loop, with the loop's events as input, and check its result with `orch check`. A subagent call on a small context costs a fraction of one of your calls.
 - Route models by `models.md`: Sonnet where possible, Opus where needed, owner overrides from `rules.md`. Set the model for every subagent you start; never let them inherit Opus by accident.
 - Run `bin/usage-report` weekly and when the owner asks about usage; put the headline (total, biggest roles, sessions over 300k) in the owner summary and propose changes.
 - Log the cost of every archived session if the tools show it.
