@@ -16,6 +16,7 @@ Prices are relative (official pricing, 5.5 models, checked 2026-12-08, <https://
 | Coder | Sonnet | medium | security, concurrency, cross-cutting design, or Sonnet failed twice on the same task (log why) |
 | Analyst (stalled PR) | Opus | medium | default |
 | Executor | Sonnet | medium | same rule as the coder |
+| UX audit or design check on a running app | Sonnet drives the app and saves cropped screenshots at scale 1 | medium | Opus judges only the saved shots, in a fresh short session; every screenshot stays in the context, and an Opus UX audit on the source project reached 381k and 16 USD in about 35 minutes |
 | Triage, research, reading logs and docs | Sonnet or Haiku | low | evaluation that a decision depends on: Opus checks the result |
 | Asker (owner questions) | Sonnet | low | never |
 | Starter (starts Orchestrators) | Sonnet | low | never |
