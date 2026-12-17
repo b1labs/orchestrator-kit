@@ -16,6 +16,7 @@ Prices are relative (official pricing, 5.5 models, checked 2026-12-08, <https://
 | Coder | Sonnet | medium | security, concurrency, cross-cutting design, or Sonnet failed twice on the same task (log why) |
 | Analyst (stalled PR) | Opus | medium | default |
 | Executor | Sonnet | medium | same rule as the coder |
+| UX audit or design check on a running app | Sonnet drives the app and saves cropped screenshots at scale 1 | medium | Opus judges only the saved shots, in a fresh short session; every screenshot stays in the context, and an Opus UX audit on the source project reached 381k and 16 USD in about 35 minutes |
 | Triage, research, reading logs and docs | Sonnet or Haiku | low | evaluation that a decision depends on: Opus checks the result |
 | Asker (owner questions) | Sonnet | low | never |
 | Starter (starts Orchestrators) | Sonnet | low | never |
@@ -37,7 +38,7 @@ A session does not start empty. System prompt, tools and CLAUDE.md come to about
 | Session | Hand over or end at |
 |---|---|
 | Orchestrator | about 300k, or at a natural break |
-| Coder, executor | about 300k; one PR per session, the session ends at merge |
+| Coder, executor | about 250k, at the next step (300k was overrun by up to a third); one PR per session, the session ends at merge |
 | Reviewer, planner, analyst | one result per session; no second task |
 
 On the source project coders ran to 650k to 960k. A replay of their real token logs, with a 100k start for every fresh session and the handover cost included, showed savings of about 18 to 19 percent for limits between 250k and 300k, and less above that (14 percent at 400k). Lower limits do not save more, because each handover pays the start again.
