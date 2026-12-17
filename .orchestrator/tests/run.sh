@@ -396,6 +396,39 @@ for t in "you are the coder for the orchestrator" "role: coder c1"; do
   if [[ "$(orch_role "$t")" == False ]]; then ok "not orchestrator: $t"; else bad "not orchestrator: $t"; fi
 done
 
+# 14c. usage-report: roles from brief files, subagents, remote-control copies counted once
+UP="$F/projects/ws"
+mkdir -p "$UP/o1/subagents" "$UP/c1/remote-control" "$F/briefs"
+printf 'Role: Coder c1 (sonnet)\n' >"$F/briefs/c1.txt"
+ts="$(python3 -I -c 'import datetime; print((datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%S.000Z"))')"
+ur_line() { # ur_line <request id> <model>: one assistant line with 1000 output tokens
+  printf '{"type":"assistant","requestId":"%s","timestamp":"%s","message":{"model":"%s","usage":{"input_tokens":0,"output_tokens":1000}}}\n' "$1" "$ts" "$2"
+}
+ur_user() { printf '{"type":"user","message":{"content":"%s"}}\n' "$1"; }
+{
+  ur_user "You are the new acme Orchestrator. Read the README."
+  ur_line r1 claude-opus-5-5
+} >"$UP/o1.jsonl"
+{
+  ur_user "Summarise the log."
+  ur_line r2 claude-sonnet-5-5
+} >"$UP/o1/subagents/agent-a1.jsonl"
+{
+  ur_user "Read your brief $F/briefs/c1.txt and follow it."
+  ur_line r3 claude-sonnet-5-5
+} >"$UP/c1.jsonl"
+cp "$UP/c1.jsonl" "$UP/c1/remote-control/c1.jsonl"
+UJ="$(python3 -I "$UR" report --projects "$F/projects" --codex "$F/none" --log "$F/none" --from "$(date +%Y-%m-%d)" --json 2>&1 || true)"
+ur_get() { python3 -I -c 'import json,sys; d=json.loads(sys.argv[1]); print(eval(sys.argv[2]))' "$UJ" "$1"; }
+if [[ "$(ur_get 'd["roles"]["orchestrator"]["calls"]')" == 1 ]]; then ok "usage-report: orchestrator from its prompt"; else bad "usage-report: orchestrator from its prompt ($UJ)"; fi
+if [[ "$(ur_get 'd["roles"]["coder"]["calls"]')" == 1 ]]; then ok "usage-report: coder from its brief file, remote-control copy counted once"; else bad "usage-report: coder from brief ($UJ)"; fi
+if [[ "$(ur_get 'd["roles"]["orchestrator (subagents)"]["calls"]')" == 1 ]]; then ok "usage-report: subagent without a role listed under its parent"; else bad "usage-report: subagent parent ($UJ)"; fi
+if [[ "$(ur_get 'd["cost"]')" == "0.04" ]]; then ok "usage-report: cost from list prices"; else bad "usage-report: cost ($UJ)"; fi
+
+UJ="$(python3 -I "$UR" report --compare --projects "$F/projects" --codex "$F/none" --log "$F/none" --from "$(date +%Y-%m-%d)" --json 2>&1 || true)"
+if [[ "$(ur_get 'sorted(d["metrics"]) == sorted(d["previous"]) and "orch_calls_per_hour" in d["metrics"]')" == True ]]; then ok "usage-report: --compare gives metrics for both windows"; else bad "usage-report: --compare ($UJ)"; fi
+if [[ "$(ur_get 'isinstance(d["findings"], list)')" == True ]]; then ok "usage-report: findings list"; else bad "usage-report: findings ($UJ)"; fi
+
 # 15. static checks
 if command -v shellcheck >/dev/null 2>&1; then
   if shellcheck -x "$SRC/bin/orch" "$SRC/hooks/post-edit.sh" "$SRC/hooks/pre-commit" "$SRC/tests/run.sh"; then ok "shellcheck clean"; else bad "shellcheck clean"; fi

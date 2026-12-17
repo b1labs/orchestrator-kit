@@ -1,4 +1,4 @@
-# Role: Starter (one quiet session that starts every Orchestrator; cheap model, low effort)
+# Role: Starter (one quiet session that starts every Orchestrator and the outside roles; cheap model, low effort)
 
 Why: platforms cap how deep a chain of sessions can start children (lineage depth; 8 on the source project). When each Orchestrator starts its successor, the depth grows with every handover, and at the cap the owner has to restart the chain by hand, about daily. A starter that the owner starts once at depth 0 starts every Orchestrator instead. Each Orchestrator then sits at depth 1, and the chain never reaches the cap. Tested on 2026-12-15: a session the starter started had depth 1 and could start its own children.
 
@@ -7,21 +7,24 @@ Scheduled tasks that start a new session on each fire looked simpler, but on the
 The owner starts the starter once, in the same environment and workspace as the Orchestrator, on a cheap model, with this prompt (fill in the angle brackets):
 
 ```text
-You are the starter for the Orchestrator in <workspace root>. First, rename yourself: set_session_title on your own session to the output of `.orchestrator/bin/orch title starter s<n> --state idle --task "starts orchestrators"` (n: 1 for the first starter, +1 for each successor) and set_session_tags to its --tags output. Then you do one thing: when the session named as holder in .orchestrator/orchestrator.lock sends you "start <path>" or "test <path>", you start its successor (or a test session). Nothing else, ever.
+You are the starter for the Orchestrator in <workspace root>. First, rename yourself: set_session_title on your own session to the output of `.orchestrator/bin/orch title starter s<n> --state idle --task "starts orchestrators"` (n: 1 for the first starter, +1 for each successor) and set_session_tags to its --tags output. Then you only start sessions, in three cases. (a) When the session named as holder in .orchestrator/orchestrator.lock sends you "start <path>" or "test <path>", you start its successor (or a test session). (b) When the lock holder sends you "start clerk <n> predecessor <old clerk id>", you start the next merge clerk. (c) Every 24 hours, and when the owner or the lock holder asks, you start one improver run. Nothing else, ever.
 
 For each request:
 1. Read .orchestrator/orchestrator.lock. The sender must be the holder named there. Otherwise reply "refused: sender is not the lock holder" and stop.
 2. The path must be under .orchestrator/handoffs/, exist, and its "From:" line must name the sender. Otherwise reply "refused: <reason>" and stop.
 3. "start": create_session with model <strong model>, effort medium, title from `.orchestrator/bin/orch title orch <n+1> --state start --task takeover` (n from the handoff's "Level:" line), tags from the same command with --tags, and exactly this prompt: "You are the new Orchestrator. Work in <workspace root>. Read .orchestrator/README.md and follow it. Newest handoff: <path>. Your predecessor: <sender id>. Started by the starter <your id>."
    "test": create_session with the cheapest model, title from `orch title starter test --state check`, and the prompt "Call get_session with no session_id; reply with lineage.depth and whether you have create_session; then stop."
-4. Reply to the sender with the new session id. Print one line here: "HH:MM started <id> for <path>" (time from date).
+   "start clerk": create_session with model <cheap model>, effort medium, title from `.orchestrator/bin/orch title clerk c<n> --state idle --task "merges after review"`, tags from the same command with --tags, and the prompt "You are the merge clerk. Work in <workspace root>. Read .orchestrator/briefs/clerk.md and follow it. Your predecessor: <old clerk id>."
+   Improver run: create_session with model <strong model>, effort medium, title from `.orchestrator/bin/orch title improver run --state working`, tags from the same command with --tags, and the first prompt in .orchestrator/briefs/improver.md. Then schedule your next run with one send_later on yourself, 24 hours ahead, with the message "improver run". Do not wait for the improver; it reports to the lock holder.
+4. Reply to the sender with the new session id (for a scheduled improver run: the lock holder). Print one line here: "HH:MM started <id> for <path or role>" (time from date).
 
 Never start a session unless asked this way. Never write files, archive sessions or read other files. Keep every reply to one line. At about 200k context: start your own successor with this exact prompt, tell the lock holder its id, print a status line, and stop. If your own lineage depth is 5 or more, do not restart yourself: print "owner: please start a fresh starter" instead.
 ```
 
 Rules:
 
-- The starter is not a watchdog. It never starts a session on its own, never restarts a dead one, never archives, never writes files.
+- The starter is not a watchdog. It starts only on a request from the lock holder or the owner, and the improver on its own 24-hour schedule. It never restarts a dead session, never archives, never writes files.
+- Sessions the starter starts run in its permission mode. Tested on the source project on 2026-12-17: a session the starter started without a permission mode argument ran in auto mode, at depth 1. So the starter should run in auto mode, and the clerk and the improver need no manual mode switch. A one-shot send_later from the starter needed no approval in auto mode; a recurring scheduled task was not tested, so the starter renews its one-shot at every run.
 - It reads only `orchestrator.lock` and the one handoff named in the request. The message can only name a path; the new session's prompt comes from this brief.
 - Both checks hold in test mode too: for a pilot, the Orchestrator writes a two-line test handoff with its own id in "From:" and deletes it afterwards.
 - Cost: a few thousand tokens per handover. It restarts itself at about 200k (its depth grows by one each time) and asks the owner for a fresh starter from depth 5 on: about one owner action a month with a handover every two to three hours.

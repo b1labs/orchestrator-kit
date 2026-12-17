@@ -21,7 +21,7 @@ Then:
 - Recreate the scheduled tasks the handoff lists (wake-up, daily hygiene, reminders), bound to you, and delete your predecessor's.
 - Check `state.md` against `lock/` and the session list; fix it.
 - Archive the previous Orchestrator once it is idle. If the starter started you, keep its id in `state.md` for your own handover.
-- Check that the starter and the merge clerk run (ids in `state.md`, get_session). If one is missing and handovers or merges are frequent, start an asker that gives the owner its prompt from `briefs/starter.md` or `briefs/clerk.md` and asks them to start it in auto mode. Never start either yourself.
+- Check that the starter and the merge clerk run (ids in `state.md`, get_session). A missing clerk: ask the starter (`start clerk <n> predecessor <old id>`). A missing starter: start an asker that gives the owner the prompt from `briefs/starter.md` and asks them to start it in auto mode. Never start either yourself.
 - Continue with the next steps in `state.md`.
 
 `roadmap.md` (the order of work that has not started) is not part of the start read order. Open it when you pick new work.

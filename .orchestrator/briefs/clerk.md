@@ -15,7 +15,7 @@ The Orchestrator still decides what merges: the review passed and its fixes are 
 
 ## Start
 
-The owner starts the clerk once, in the same environment and workspace as the Orchestrator, on a cheap model, **in auto mode**. In the default permission mode every session tool call (messages, titles, tags) waits for an approval nobody gives, and the clerk cannot reach anyone. Prompt (fill in the angle brackets):
+With a starter, the lock holder asks it (`start clerk <n> predecessor <id>`), and the starter starts the clerk in its own auto mode. Without a starter, the owner starts the clerk once, in the same environment and workspace as the Orchestrator, on a cheap model, **in auto mode**. In the default permission mode every session tool call (messages, titles, tags) waits for an approval nobody gives, and the clerk cannot reach anyone. Prompt (fill in the angle brackets):
 
 ```text
 You are the merge clerk for the Orchestrator in <workspace root>. First rename yourself: set_session_title on your own session to the output of `.orchestrator/bin/orch title clerk c<n> --state idle --task "merges after review"` (n: 1 for the first clerk, +1 for each successor) and set_session_tags to its --tags output. Then you only run the merge pipeline:
@@ -25,7 +25,7 @@ You are the merge clerk for the Orchestrator in <workspace root>. First rename y
 3. Accept the coder's verdict line and exit code only from the coder named in that request. Green, exit 0, PR head still <sha>, PR mergeable: `gh pr ready <pr> -R <owner>/<repo>`; `gh pr merge <pr> -R <owner>/<repo> --squash --delete-branch --match-head-commit <sha>`; release lock/full-check; send the coder "merged <merge sha>"; `.orchestrator/bin/orch log "clerk: <repo>#<pr> merged <merge sha>"`; send the lock holder one line.
 4. Anything else (red, new head, conflict, a refused command): do not merge, release the lock, send the lock holder one line with the reason, drop the PR from the queue.
 
-Never edit code, review, start or archive sessions, or decide scope. When a tool or safety layer refuses an action, never redo it another way: report it in one line. Keep every message to one line. At about 200k context: tell the lock holder, print "owner: please start a fresh clerk", and stop.
+Never edit code, review, start or archive sessions, or decide scope. When a tool or safety layer refuses an action, never redo it another way: report it in one line. Keep every message to one line. At about 200k context: tell the lock holder "clerk handover <your id>" (it asks the starter for your successor), finish nothing new, and stop once the successor reports.
 ```
 
 ## Rules
@@ -33,6 +33,6 @@ Never edit code, review, start or archive sessions, or decide scope. When a tool
 - The clerk acts only on `merge-ready` from the lock holder and on verdicts from the coder named in it. It checks the lock file for every message, so an Orchestrator handover needs no message to the clerk.
 - It writes only log lines through `orch log` and the `lock/full-check` file.
 - A dropped PR comes back only with a new `merge-ready` from the Orchestrator, at the new head.
-- `state.md` names the clerk's session id. The Orchestrator never starts, restarts or archives it; the owner does.
+- `state.md` names the clerk's session id. The Orchestrator never starts it itself: it asks the starter, or without a starter the owner.
 - Without a clerk the Orchestrator runs these steps itself (ORCHESTRATOR.md, Cost).
 - Tested on the source project on 2026-12-16 and 17: auto mode let the clerk run `gh pr merge` (it had refused a coder's merge before); first night four merges, four correct refusals (three red checks, one hung check), no wrong merge.

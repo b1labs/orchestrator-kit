@@ -1,20 +1,34 @@
 #!/usr/bin/env python3
-"""usage-report: token cost of agent sessions from local Claude Code logs, by role, model and context size.
+"""usage-report: where a project's agent usage goes: cost, tokens, roles, Orchestrator lifetimes, merges.
 
 Usage:
-  usage-report [--since YYYY-MM-DD] [--projects <dir>] [--match <text>] [--top N] [--json]
+  usage-report [summary] [options]     totals by role, model and context size, top sessions (default)
+  usage-report report [options]        full Markdown report: totals, per day, per role, Orchestrators,
+                                       merges per hour and cost per merge, top sessions, Codex
+  usage-report hourly [options]        one line per hour with activity: cost, calls, merges, busiest role
+  usage-report sessions [options]      every session: role, start, end, hours, calls, peak context, cost
 
 Options:
-  --since      only sessions changed on or after this date (default: 7 days ago)
-  --projects   Claude Code transcript folder (default: ~/.claude/projects)
-  --match      only transcript folders whose name contains this text (for example the workspace name)
-  --top        how many of the most expensive sessions to list (default: 10)
-  --json       print machine-readable totals instead of tables
-  --help       this text
+  --from <time>      start, local time "YYYY-MM-DD" or "YYYY-MM-DD HH:MM" (default: 7 days ago)
+  --to <time>        end, local time (default: now)
+  --since <date>     same as --from (kept for older calls)
+  --projects <dir>   Claude Code transcript folder (default: ~/.claude/projects)
+  --match <text>     only transcripts whose path contains this text (for example the workspace folder name)
+  --codex <dir>      Codex session folder (default: ~/.codex/sessions); Codex runs count when their cwd contains --match
+  --repos <list>     comma-separated GitHub repos (owner/name) to count merges from with gh; exact, preferred
+  --log <dir>        without --repos: Orchestrator log folder to count merges from (default: log/ next to bin/)
+  --exclude <ids>    comma-separated transcript name prefixes to leave out (for example a review session)
+  --top <n>          how many of the most expensive sessions to list (default: 10)
+  --compare          report: add the window of the same length right before, with changes and findings
+  --json             machine-readable output instead of text
+  --help             this text
 
-Cost is an API list-price equivalent (prices in PRICES below, per million tokens). On a subscription it is not a bill,
-but the shares show where the usage goes. Roles come from the first line of a session's brief ("Role: Coder ...");
-subagents are reported as sub-<role>.
+Cost is an API list-price equivalent (PRICES below, per million tokens). On a subscription it is not a bill, and the
+logs hold no subscription limit percentages; the shares and trends show where the usage goes. Each API request counts
+once, also when a transcript exists twice (remote-control sessions keep a second copy). Roles come from the session's
+first prompt or the brief file it names ("Role: Coder c1 ..."); subagents are reported as sub-<role>. Merges are log
+from GitHub with --repos (merged PRs, any author), else log lines with "merged <sha>" (one per repo#number): the log
+misses merges whose line has another wording, so prefer --repos.
 """
 
 import argparse
@@ -24,6 +38,7 @@ import glob
 import json
 import os
 import re
+import subprocess
 import sys
 
 # USD per million tokens; official pricing page, checked 2026-12-08:
@@ -38,23 +53,59 @@ CONTEXT_BUCKETS = [0, 100_000, 200_000, 300_000, 500_000, 700_000, 10**9]
 ROLE_RE = re.compile(r"role:\s*([a-z][a-z -]{1,30}?)(?:[\s(,.:]|$)")
 # Owners write their own start prompts, often with a project name ("the new acme orchestrator").
 ORCH_RE = re.compile(r"you are the (?:(?!for |of |to |with |from |under )[\w-]+ ){0,3}orchestrator\b")
+YOU_ARE_RE = re.compile(
+    r"you are (?:the |an? )?(?:[\w-]+ )?(starter|clerk|asker|coder|planner|reviewer|researcher|triage)\b"
+)
+BRIEF_RE = re.compile(r"(/[\w./-]+/briefs/[\w./-]+\.(?:txt|md))")
+MERGE_RE = re.compile(r"\b([\w.-]+#\d+)\b[^\n]*?\bmerged\b[ :]*(?:squash )?(?:as )?([0-9a-f]{7,40})\b", re.I)
+ALIASES = {
+    "review": "reviewer",
+    "rv": "reviewer",
+    "re-check": "recheck",
+    "exec": "executor",
+    "ask": "asker",
+    "orch": "orchestrator",
+}
 
 
 def parse_args(argv):
     p = argparse.ArgumentParser(add_help=False)
+    p.add_argument("command", nargs="?", default="summary", choices=["summary", "report", "hourly", "sessions"])
+    p.add_argument("--from", dest="start")
     p.add_argument("--since")
+    p.add_argument("--to", dest="end")
     p.add_argument("--projects", default=os.path.expanduser("~/.claude/projects"))
     p.add_argument("--match", default="")
+    p.add_argument("--codex", default=os.path.expanduser("~/.codex/sessions"))
+    p.add_argument("--log", default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "log"))
+    p.add_argument("--repos", default="")
+    p.add_argument("--exclude", default="")
     p.add_argument("--top", type=int, default=10)
     p.add_argument("--json", action="store_true")
+    p.add_argument("--compare", action="store_true")
     p.add_argument("--help", action="store_true")
     a = p.parse_args(argv)
     if a.help:
         print(__doc__.strip())
         sys.exit(0)
-    if not a.since:
-        a.since = (datetime.date.today() - datetime.timedelta(days=7)).isoformat()
+    now = datetime.datetime.now().astimezone()
+    a.start = local_time(a.start or a.since) if (a.start or a.since) else now - datetime.timedelta(days=7)
+    a.end = local_time(a.end) if a.end else now
+    a.exclude = [x for x in a.exclude.split(",") if x]
     return a
+
+
+def local_time(text):
+    """Parse "YYYY-MM-DD[ HH:MM]" as local time."""
+    fmt = "%Y-%m-%d %H:%M" if " " in text.strip() else "%Y-%m-%d"
+    return datetime.datetime.strptime(text.strip(), fmt).astimezone()
+
+
+def parse_ts(text):
+    """ISO timestamp from a log line, as local time (None when missing)."""
+    if not text:
+        return None
+    return datetime.datetime.fromisoformat(text.replace("Z", "+00:00")).astimezone()
 
 
 def family(model):
@@ -63,7 +114,7 @@ def family(model):
 
 
 def first_prompt(path):
-    """First real user text of a transcript, lowercased (used to find the role)."""
+    """First real user text of a transcript, as written (used to find the role)."""
     with open(path, errors="replace") as fh:
         for line in fh:
             if '"user"' not in line:
@@ -78,35 +129,44 @@ def first_prompt(path):
             if isinstance(c, list):
                 c = " ".join(x.get("text", "") for x in c if isinstance(x, dict))
             if c and not c.startswith("<"):
-                return c[:2000].lower()
+                return c[:2000]
     return ""
 
 
+def role_in(text):
+    """Role named in a prompt or brief text, or None. The earliest mention wins: a starter's prompt quotes the
+    Orchestrator's start prompt further down."""
+    hits = []
+    for rx in (ORCH_RE, ROLE_RE, YOU_ARE_RE):
+        m = rx.search(text)
+        if m:
+            hits.append((m.start(), "orchestrator" if rx is ORCH_RE else m.group(1).strip().split()[0]))
+    if "merge clerk" in text:
+        hits.append((text.index("merge clerk"), "clerk"))
+    if not hits:
+        return None
+    word = min(hits)[1]
+    return ALIASES.get(word, word)
+
+
 def role_of(path):
+    """Role of a transcript: from its first prompt, else from the brief file the prompt names."""
     text = first_prompt(path)
-    if ORCH_RE.search(text):
-        role = "orchestrator"
-    else:
-        m = ROLE_RE.search(text)
-        role = m.group(1).strip().split()[0] if m else "other"
-    return ("sub-" + role) if "/subagents/" in path else role
-
-
-def calls_of(path):
-    """Unique API calls of a transcript: (model, usage), one per request id."""
-    seen = {}
-    with open(path, errors="replace") as fh:
-        for line in fh:
-            if '"assistant"' not in line:
-                continue
+    role = role_in(text.lower())
+    if not role:
+        for brief in BRIEF_RE.findall(text):
             try:
-                d = json.loads(line)
-            except ValueError:
+                with open(brief, errors="replace") as fh:
+                    role = role_in(fh.read(2000).lower())
+            except OSError:
                 continue
-            if d.get("type") == "assistant":
-                m = d.get("message", {})
-                seen[d.get("requestId") or d.get("uuid")] = (m.get("model"), m.get("usage") or {})
-    return seen.values()
+            if role:
+                break
+    if "/subagents/" in path:
+        # A subagent without a role of its own works for the session that started it.
+        parent = path.split("/subagents/")[0] + ".jsonl"
+        return "sub-" + (role or (role_of(parent) if os.path.exists(parent) else "other"))
+    return role or "other"
 
 
 def call_cost(fam, u):
@@ -122,45 +182,214 @@ def call_cost(fam, u):
     }
 
 
-def collect(args):
-    by_role = collections.defaultdict(float)
-    by_part = collections.defaultdict(float)
-    by_ctx = collections.defaultdict(float)
-    sessions = []
-    for path in glob.glob(os.path.join(args.projects, "**", "*.jsonl"), recursive=True):
-        if args.match and args.match not in os.path.relpath(path, args.projects):
+def tokens_of(u):
+    """Token counts of one call: input, cache write, cache read, output."""
+    return {
+        "input": u.get("input_tokens", 0),
+        "cache_write": u.get("cache_creation_input_tokens", 0),
+        "cache_read": u.get("cache_read_input_tokens", 0),
+        "output": u.get("output_tokens", 0),
+    }
+
+
+def transcripts(args):
+    """Transcript paths, main copies before remote-control copies, filtered by --match and --exclude."""
+    paths = glob.glob(os.path.join(args.projects, "**", "*.jsonl"), recursive=True)
+    paths.sort(key=lambda p: ("/remote-control/" in p, p))
+    cutoff = args.start.timestamp()
+    for path in paths:
+        rel = os.path.relpath(path, args.projects)
+        if args.match and args.match not in rel:
             continue
-        if datetime.date.fromtimestamp(os.path.getmtime(path)).isoformat() < args.since:
+        if any(os.path.basename(path).startswith(x) or f"/{x}" in path for x in args.exclude):
             continue
-        role = role_of(path)
-        total, n, peak, fams = 0.0, 0, 0, set()
-        for model, u in calls_of(path):
-            fam = family(model)
-            if not fam:
-                continue
-            parts = call_cost(fam, u)
-            cost = sum(parts.values())
-            ctx = (
-                u.get("input_tokens", 0) + u.get("cache_creation_input_tokens", 0) + u.get("cache_read_input_tokens", 0)
-            )
-            for k, v in parts.items():
-                by_part[k] += v
-            by_role[(role, fam)] += cost
-            by_ctx[next(i for i in range(len(CONTEXT_BUCKETS) - 1) if ctx < CONTEXT_BUCKETS[i + 1])] += cost
-            total, n, peak = total + cost, n + 1, max(peak, ctx)
-            fams.add(fam)
-        if n:
-            sessions.append(
-                {
-                    "file": os.path.basename(path),
-                    "role": role,
-                    "models": "/".join(sorted(fams)),
-                    "cost": total,
-                    "calls": n,
-                    "peak_context": peak,
-                }
-            )
-    return by_role, by_part, by_ctx, sessions
+        if os.path.getmtime(path) < cutoff:
+            continue
+        yield path
+
+
+def collect_calls(args):
+    """One record per API request in the window: time, role, session, model family, cost split, tokens, context."""
+    calls, counted = [], set()
+    for path in transcripts(args):
+        role, session = None, os.path.basename(path)[:-6]
+        if "/subagents/" in path:
+            session = os.path.basename(path.split("/subagents/")[0])[:8] + "/" + session
+        with open(path, errors="replace") as fh:
+            for line in fh:
+                if '"assistant"' not in line:
+                    continue
+                try:
+                    d = json.loads(line)
+                except ValueError:
+                    continue
+                if d.get("type") != "assistant":
+                    continue
+                rid = d.get("requestId") or d.get("uuid")
+                m = d.get("message", {})
+                fam, ts = family(m.get("model")), parse_ts(d.get("timestamp"))
+                if rid in counted or not fam or not ts or not (args.start <= ts < args.end):
+                    continue
+                counted.add(rid)
+                u = m.get("usage") or {}
+                role = role or role_of(path)
+                parts = call_cost(fam, u)
+                toks = tokens_of(u)
+                calls.append(
+                    {
+                        "ts": ts,
+                        "role": role,
+                        "session": session,
+                        "family": fam,
+                        "parts": parts,
+                        "cost": sum(parts.values()),
+                        "tokens": toks,
+                        "context": toks["input"] + toks["cache_write"] + toks["cache_read"],
+                    }
+                )
+    return calls
+
+
+def collect_codex(args):
+    """Codex responses in the window (tokens only, no prices here) and the newest rate-limit reading."""
+    rows, seen, limit = [], set(), None
+    for path in glob.glob(os.path.join(args.codex, "**", "*.jsonl"), recursive=True):
+        cwd = ""
+        with open(path, errors="replace") as fh:
+            for line in fh:
+                try:
+                    d = json.loads(line)
+                except ValueError:
+                    continue
+                pl = d.get("payload") or {}
+                if d.get("type") == "session_meta":
+                    cwd = pl.get("cwd", "")
+                if args.match and args.match not in cwd:
+                    continue
+                ts = parse_ts(d.get("timestamp"))
+                if not ts or not (args.start <= ts < args.end):
+                    continue
+                if d.get("type") == "token_usage_record" and pl.get("response_id") not in seen:
+                    seen.add(pl.get("response_id"))
+                    u = pl.get("usage") or {}
+                    rows.append(
+                        {"ts": ts, "model": pl.get("model", "?"), "session": pl.get("session_id", "?"), "tokens": u}
+                    )
+                rl = pl.get("rate_limits") if pl.get("type") == "token_count" else None
+                if rl and rl.get("primary") and (limit is None or ts > limit[0]):
+                    limit = (ts, rl["primary"])
+    return rows, limit
+
+
+def collect_merges(args):
+    """Merges in the window as (time, repo#number): from GitHub with --repos, else from the Orchestrator log."""
+    if args.repos:
+        return github_merges(args)
+    found = {}
+    for path in sorted(glob.glob(os.path.join(args.log, "????-??-??.md"))):
+        day = os.path.basename(path)[:10]
+        with open(path, errors="replace") as fh:
+            for line in fh:
+                m = re.match(r"- (\d\d:\d\d)\b", line)
+                hit = MERGE_RE.search(line)
+                if not m or not hit:
+                    continue
+                ts = local_time(f"{day} {m.group(1)}")
+                ref = hit.group(1).lower()
+                if args.start <= ts < args.end and ref not in found:
+                    found[ref] = ts
+    return sorted((ts, ref) for ref, ts in found.items())
+
+
+def github_merges(args):
+    """Merged PRs of the --repos list in the window, through gh."""
+    since = args.start.astimezone(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    out = []
+    for repo in [r for r in args.repos.split(",") if r]:
+        res = subprocess.run(
+            [
+                "gh",
+                "pr",
+                "list",
+                "-R",
+                repo,
+                "--state",
+                "merged",
+                "--limit",
+                "1000",
+                "--search",
+                f"merged:>={since}",
+                "--json",
+                "number,mergedAt",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if res.returncode:
+            sys.exit(f"usage-report: gh failed for {repo}: {res.stderr.strip()}")
+        for pr in json.loads(res.stdout or "[]"):
+            ts = parse_ts(pr["mergedAt"])
+            if args.start <= ts < args.end:
+                out.append((ts, f"{repo.split('/')[-1]}#{pr['number']}"))
+    return sorted(out)
+
+
+def sessions_of(calls):
+    """Per-session totals: role, first and last call, calls, peak context, cost."""
+    out = {}
+    for c in calls:
+        s = out.setdefault(
+            c["session"],
+            {
+                "session": c["session"],
+                "role": c["role"],
+                "first": c["ts"],
+                "last": c["ts"],
+                "calls": 0,
+                "peak": 0,
+                "cost": 0.0,
+                "families": set(),
+            },
+        )
+        s["first"], s["last"] = min(s["first"], c["ts"]), max(s["last"], c["ts"])
+        s["calls"] += 1
+        s["peak"] = max(s["peak"], c["context"])
+        s["cost"] += c["cost"]
+        s["families"].add(c["family"])
+    for s in out.values():
+        s["hours"] = (s["last"] - s["first"]).total_seconds() / 3600
+        s["families"] = "/".join(sorted(s["families"]))
+    return sorted(out.values(), key=lambda s: -s["cost"])
+
+
+def group(calls, key):
+    """Sum cost, calls and tokens of calls by key(call)."""
+    out = collections.defaultdict(lambda: {"cost": 0.0, "calls": 0, "tokens": collections.Counter()})
+    for c in calls:
+        g = out[key(c)]
+        g["cost"] += c["cost"]
+        g["calls"] += 1
+        g["tokens"].update(c["tokens"])
+    return out
+
+
+def row(*cells):
+    """One Markdown table row."""
+    return "| " + " | ".join(str(c) for c in cells) + " |"
+
+
+def table_head(*cols):
+    """Markdown table header and separator."""
+    return row(*cols) + "\n" + row(*["---"] * len(cols))
+
+
+def pct(v, tot):
+    return f"{100 * v / tot:3.0f}%" if tot else "  -"
+
+
+def mtok(n):
+    return f"{n / 1e6:,.1f}M"
 
 
 def bucket_label(i):
@@ -169,40 +398,352 @@ def bucket_label(i):
     return f"{CONTEXT_BUCKETS[i] // 1000}-{hi // 1000 if hi < 10**9 else '+'}k"
 
 
-def pct(v, tot):
-    return f"{100 * v / tot:4.0f}%" if tot else "   -"
+def base_role(role):
+    """Display name of a role: subagents are listed as "<role> (subagents)", so their share stays visible."""
+    return role[4:] + " (subagents)" if role.startswith("sub-") else role
+
+
+# Findings fire when a metric crosses these lines; they are starting points, tune them per project.
+LIMITS = {
+    "orch_calls_per_hour": 100,  # above: the Orchestrator floods its own context and hands over often
+    "orch_lifetime_median_h": 2.0,  # below: start-up is a large share of its work
+    "share_over_250k": 0.10,  # above: child sessions overrun the handover line
+    "worse_by": 0.20,  # a metric 20% worse than the previous window
+}
+
+
+def metrics(calls, merges, start, end):
+    """Flat key metrics of one window; the stable part of the JSON output."""
+    hours = (end - start).total_seconds() / 3600 or 1
+    tot = sum(c["cost"] for c in calls)
+    sessions = sessions_of(calls)
+    # Children: top-level sessions other than the Orchestrator (it hands over near 300k by design).
+    top = [s for s in sessions if not s["role"].startswith("sub-") and s["role"] != "orchestrator"]
+    orch = [s for s in sessions if s["role"] == "orchestrator"]
+    # Lifetime only for Orchestrators that started and ended inside the window.
+    margin = datetime.timedelta(minutes=10)
+    done = sorted(s["hours"] for s in orch if s["first"] > start + margin and s["last"] < end - margin)
+    by_role = group(calls, lambda c: c["role"])
+    n = len(merges)
+    opus = sum(c["cost"] for c in calls if c["family"] == "opus")
+
+    def per_merge(v):
+        return round(v / n, 2) if n else None
+
+    return {
+        "hours": round(hours, 1),
+        "cost": round(tot, 2),
+        "cost_per_hour": round(tot / hours, 2),
+        "merges": n,
+        "merges_per_hour": round(n / hours, 2),
+        "cost_per_merge": per_merge(tot),
+        "orch_cost_per_merge": per_merge(by_role["orchestrator"]["cost"]),
+        "coder_cost_per_merge": per_merge(by_role["coder"]["cost"]),
+        "orch_calls_per_hour": round(by_role["orchestrator"]["calls"] / hours, 1),
+        "orch_calls_per_merge": per_merge(by_role["orchestrator"]["calls"]),
+        "orch_sessions": len(orch),
+        "orch_lifetime_median_h": round(done[len(done) // 2], 1) if done else None,
+        "children": len(top),
+        "children_over_250k": sum(s["peak"] >= 250_000 for s in top),
+        "children_over_300k": sum(s["peak"] >= 300_000 for s in top),
+        "share_over_250k": round(sum(s["peak"] >= 250_000 for s in top) / len(top), 3) if top else None,
+        "opus_share": round(opus / tot, 3) if tot else None,
+    }
+
+
+# Metrics where a higher value is worse; the rest are better when higher.
+WORSE_WHEN_HIGHER = {
+    "cost_per_merge",
+    "orch_cost_per_merge",
+    "coder_cost_per_merge",
+    "orch_calls_per_hour",
+    "orch_calls_per_merge",
+    "share_over_250k",
+    "children_over_300k",
+    "cost_per_hour",
+}
+
+
+def findings(m, prev):
+    """Short findings: limits crossed now, and metrics clearly worse than the previous window."""
+    out = []
+    if m["orch_calls_per_hour"] > LIMITS["orch_calls_per_hour"]:
+        out.append(
+            f"Orchestrator makes {m['orch_calls_per_hour']:.0f} calls an hour (line {LIMITS['orch_calls_per_hour']})"
+        )
+    life = m["orch_lifetime_median_h"]
+    if life is not None and life < LIMITS["orch_lifetime_median_h"]:
+        out.append(f"Orchestrator lifetime median {life} h (line {LIMITS['orch_lifetime_median_h']} h)")
+    if m["share_over_250k"] and m["share_over_250k"] > LIMITS["share_over_250k"]:
+        out.append(f"{m['children_over_250k']} of {m['children']} child sessions passed 250k context")
+    for k in sorted(WORSE_WHEN_HIGHER | {"merges_per_hour"}):
+        a, b = m.get(k), (prev or {}).get(k)
+        if not a or not b:
+            continue
+        change = (a - b) / b
+        worse = change > LIMITS["worse_by"] if k in WORSE_WHEN_HIGHER else change < -LIMITS["worse_by"]
+        if worse:
+            out.append(f"{k} {b} -> {a} ({change:+.0%}) against the previous window")
+    return out
+
+
+def print_metrics(m, prev, found):
+    """Key metrics table (with the previous window when given) and the findings list."""
+    if prev:
+        print("\n## Key metrics\n\n| Metric | Previous | Now | Change |\n|---|---|---|---|")
+    else:
+        print("\n## Key metrics\n\n| Metric | Now |\n|---|---|")
+    for k, v in m.items():
+        if not prev:
+            print(f"| {k} | {v} |")
+            continue
+        b = prev.get(k)
+        change = f"{(v - b) / b:+.0%}" if isinstance(v, (int, float)) and isinstance(b, (int, float)) and b else "-"
+        print(f"| {k} | {b} | {v} | {change} |")
+    print("\n## Findings\n")
+    print("\n".join(f"- {f}" for f in found) if found else "- None: no line crossed.")
+
+
+def cmd_summary(args, calls):
+    by_part = collections.Counter()
+    by_ctx = collections.Counter()
+    for c in calls:
+        by_part.update(c["parts"])
+        by_ctx[next(i for i in range(len(CONTEXT_BUCKETS) - 1) if c["context"] < CONTEXT_BUCKETS[i + 1])] += c["cost"]
+    roles = group(calls, lambda c: (c["role"], c["family"]))
+    sessions = sessions_of(calls)
+    tot = sum(by_part.values())
+    if args.json:
+        return {
+            "from": args.start.isoformat(),
+            "to": args.end.isoformat(),
+            "total": round(tot, 2),
+            "parts": {k: round(v, 2) for k, v in by_part.items()},
+            "roles": {f"{r}|{f}": round(g["cost"], 2) for (r, f), g in roles.items()},
+            "sessions": len(sessions),
+        }
+    print(
+        f"{args.start:%Y-%m-%d %H:%M} to {args.end:%Y-%m-%d %H:%M}: {len(sessions)} sessions, "
+        f"cost equivalent {tot:,.0f} USD (API list prices)"
+    )
+    print("By part:    " + "  ".join(f"{k} {pct(v, tot)}" for k, v in by_part.most_common()))
+    print("By context: " + "  ".join(f"{bucket_label(i)} {pct(v, tot)}" for i, v in sorted(by_ctx.items())))
+    print("\nRole              Model    Cost USD  Share")
+    for (r, f), g in sorted(roles.items(), key=lambda x: -x[1]["cost"]):
+        print(f"{r[:17]:17} {f:7} {g['cost']:9,.0f}  {pct(g['cost'], tot)}")
+    print(f"\nTop {args.top} sessions")
+    for s in sessions[: args.top]:
+        print(
+            f"{s['cost']:8,.0f}  {s['role'][:16]:16} {s['families']:12} calls {s['calls']:5}  "
+            f"peak {s['peak'] // 1000}k  {s['session']}"
+        )
+    return None
+
+
+def cmd_sessions(args, calls):
+    sessions = sessions_of(calls)
+    if args.json:
+        return [
+            {**s, "first": s["first"].isoformat(), "last": s["last"].isoformat(), "cost": round(s["cost"], 2)}
+            for s in sessions
+        ]
+    print(table_head("Role", "Session", "Start", "End", "Hours", "Calls", "Peak", "USD"))
+    for s in sessions:
+        print(
+            row(
+                s["role"],
+                s["session"][:8],
+                f"{s['first']:%m-%d %H:%M}",
+                f"{s['last']:%m-%d %H:%M}",
+                f"{s['hours']:.1f}",
+                s["calls"],
+                f"{s['peak'] // 1000}k",
+                f"{s['cost']:.2f}",
+            )
+        )
+    return None
+
+
+def cmd_hourly(args, calls, merges):
+    hours = group(calls, lambda c: c["ts"].strftime("%Y-%m-%d %H:00"))
+    busiest = collections.defaultdict(collections.Counter)
+    for c in calls:
+        busiest[c["ts"].strftime("%Y-%m-%d %H:00")][base_role(c["role"])] += c["cost"]
+    merged = collections.Counter(ts.strftime("%Y-%m-%d %H:00") for ts, _ in merges)
+    rows = [
+        {
+            "hour": h,
+            "cost": round(g["cost"], 2),
+            "calls": g["calls"],
+            "merges": merged[h],
+            "top_role": busiest[h].most_common(1)[0][0],
+        }
+        for h, g in sorted(hours.items())
+    ]
+    if args.json:
+        return rows
+    print(table_head("Hour", "USD", "Calls", "Merges", "Busiest role"))
+    for r in rows:
+        print(f"| {r['hour']} | {r['cost']:.2f} | {r['calls']} | {r['merges']} | {r['top_role']} |")
+    return None
+
+
+def cmd_report(args, calls, merges, codex, prev=None):
+    tot = sum(c["cost"] for c in calls)
+    hours = (args.end - args.start).total_seconds() / 3600
+    toks = collections.Counter()
+    for c in calls:
+        toks.update(c["tokens"])
+    days = group(calls, lambda c: c["ts"].strftime("%Y-%m-%d %a"))
+    day_merges = collections.Counter(ts.strftime("%Y-%m-%d %a") for ts, _ in merges)
+    roles = group(calls, lambda c: base_role(c["role"]))
+    sessions = sessions_of(calls)
+    orchs = sorted((s for s in sessions if s["role"] == "orchestrator"), key=lambda s: s["first"])
+    role_sessions = collections.Counter(base_role(s["role"]) for s in sessions)
+    codex_rows, codex_limit = codex
+    codex_tok = collections.Counter()
+    for r in codex_rows:
+        codex_tok.update({k: v for k, v in r["tokens"].items() if isinstance(v, int)})
+    data = {
+        "from": args.start.isoformat(),
+        "to": args.end.isoformat(),
+        "hours": round(hours, 1),
+        "cost": round(tot, 2),
+        "cost_per_hour": round(tot / hours, 2) if hours else None,
+        "tokens": dict(toks),
+        "merges": len(merges),
+        "merges_per_hour": round(len(merges) / hours, 2) if hours else None,
+        "cost_per_merge": round(tot / len(merges), 2) if merges else None,
+        "days": {
+            d: {"cost": round(g["cost"], 2), "calls": g["calls"], "merges": day_merges[d]}
+            for d, g in sorted(days.items())
+        },
+        "roles": {
+            r: {"cost": round(g["cost"], 2), "calls": g["calls"], "sessions": role_sessions[r]}
+            for r, g in roles.items()
+        },
+        "orchestrators": [
+            {
+                "session": s["session"],
+                "start": s["first"].isoformat(),
+                "hours": round(s["hours"], 1),
+                "calls": s["calls"],
+                "peak": s["peak"],
+                "cost": round(s["cost"], 2),
+            }
+            for s in orchs
+        ],
+        "metrics": metrics(calls, merges, args.start, args.end),
+        "previous": prev,
+        "codex": {
+            "responses": len(codex_rows),
+            "tokens": dict(codex_tok),
+            "limit_used_percent": codex_limit[1].get("used_percent") if codex_limit else None,
+        },
+    }
+    data["findings"] = findings(data["metrics"], prev)
+    if args.json:
+        return data
+    print(f"# Usage {args.start:%Y-%m-%d %H:%M} to {args.end:%Y-%m-%d %H:%M} ({hours:.0f} h)\n")
+    print("Cost is the API list-price equivalent, not a bill. Subscription limits are not in the logs.\n")
+    print("## Totals\n")
+    print(f"- Cost: {tot:,.0f} USD, {tot / hours:,.1f} USD per hour" if hours else f"- Cost: {tot:,.0f} USD")
+    print(
+        f"- Tokens: {mtok(sum(toks.values()))} (cache read {mtok(toks['cache_read'])}, "
+        f"cache write {mtok(toks['cache_write'])}, "
+        f"input {mtok(toks['input'])}, output {mtok(toks['output'])})"
+    )
+    print(f"- Calls: {len(calls):,}, sessions: {len(sessions)}")
+    if merges:
+        print(f"- Merges: {len(merges)}, {len(merges) / hours:.2f} per hour, {tot / len(merges):,.1f} USD per merge")
+    print_metrics(data["metrics"], prev, data["findings"])
+    print("\n## Per day\n\n| Day | USD | Calls | Merges | USD per merge |\n|---|---|---|---|---|")
+    for d, g in sorted(days.items()):
+        n = day_merges[d]
+        print(
+            f"| {d} | {g['cost']:,.0f} | {g['calls']:,} | {n} | {g['cost'] / n:,.1f} |"
+            if n
+            else f"| {d} | {g['cost']:,.0f} | {g['calls']:,} | 0 | - |"
+        )
+    print(
+        "\n## Per role (a subagent without its own role is listed under the role that started it)\n\n"
+        + table_head("Role", "USD", "Share", "Sessions", "Calls", "USD per merge")
+    )
+    for r, g in sorted(roles.items(), key=lambda x: -x[1]["cost"]):
+        per = f"{g['cost'] / len(merges):.2f}" if merges else "-"
+        print(f"| {r} | {g['cost']:,.0f} | {pct(g['cost'], tot)} | {role_sessions[r]} | {g['calls']:,} | {per} |")
+    if orchs:
+        life = [s["hours"] for s in orchs]
+        print(
+            f"\n## Orchestrators\n\n{len(orchs)} sessions, lifetime median {sorted(life)[len(life) // 2]:.1f} h, "
+            f"max {max(life):.1f} h (first to last call inside the window)\n"
+        )
+        print("| Start | Hours | Calls | Calls per hour | Peak | USD |\n|---|---|---|---|---|---|")
+        for s in orchs:
+            rate = f"{s['calls'] / s['hours']:.0f}" if s["hours"] >= 0.25 else "-"
+            print(
+                row(
+                    f"{s['first']:%m-%d %H:%M}",
+                    f"{s['hours']:.1f}",
+                    s["calls"],
+                    rate,
+                    f"{s['peak'] // 1000}k",
+                    f"{s['cost']:.2f}",
+                )
+            )
+    print(f"\n## Top {args.top} sessions\n\n" + table_head("Role", "Session", "Start", "Hours", "Calls", "Peak", "USD"))
+    for s in sessions[: args.top]:
+        print(
+            row(
+                s["role"],
+                s["session"][:8],
+                f"{s['first']:%m-%d %H:%M}",
+                f"{s['hours']:.1f}",
+                s["calls"],
+                f"{s['peak'] // 1000}k",
+                f"{s['cost']:.2f}",
+            )
+        )
+    over = [s for s in sessions if s["peak"] >= 300_000 and not s["role"].startswith("sub-")]
+    print(
+        f"\nSessions over 300k context: {len(over)} of {sum(1 for s in sessions if not s['role'].startswith('sub-'))}"
+    )
+    print("\n## Codex\n")
+    if codex_rows:
+        print(
+            f"- Responses: {len(codex_rows)}, tokens {mtok(codex_tok.get('total_tokens', 0))} "
+            f"(cached input {mtok(codex_tok.get('cached_input_tokens', 0))}, "
+            f"output {mtok(codex_tok.get('output_tokens', 0))}); no price table here"
+        )
+        if codex_limit:
+            print(
+                f"- Codex limit at {codex_limit[0]:%m-%d %H:%M}: {codex_limit[1].get('used_percent')}% of the "
+                f"{codex_limit[1].get('window_minutes', 0) // 1440}-day window used "
+                "(whole account, not only this project)"
+            )
+    else:
+        print("- No Codex runs in the window.")
+    return None
 
 
 def main(argv):
     args = parse_args(argv)
-    by_role, by_part, by_ctx, sessions = collect(args)
-    tot = sum(by_part.values())
+    calls = collect_calls(args)
+    if args.command == "summary":
+        out = cmd_summary(args, calls)
+    elif args.command == "sessions":
+        out = cmd_sessions(args, calls)
+    elif args.command == "hourly":
+        out = cmd_hourly(args, calls, collect_merges(args))
+    else:
+        prev = None
+        if args.compare:
+            before = argparse.Namespace(**vars(args))
+            before.start, before.end = args.start - (args.end - args.start), args.start
+            prev = metrics(collect_calls(before), collect_merges(before), before.start, before.end)
+        out = cmd_report(args, calls, collect_merges(args), collect_codex(args), prev)
     if args.json:
-        print(
-            json.dumps(
-                {
-                    "since": args.since,
-                    "total": round(tot, 2),
-                    "parts": {k: round(v, 2) for k, v in by_part.items()},
-                    "roles": {f"{r}|{f}": round(v, 2) for (r, f), v in by_role.items()},
-                    "sessions": len(sessions),
-                },
-                indent=2,
-            )
-        )
-        return 0
-    print(f"Sessions since {args.since}: {len(sessions)}, cost equivalent {tot:,.0f} USD (API list prices)")
-    print("By part:    " + "  ".join(f"{k} {pct(v, tot)}" for k, v in sorted(by_part.items(), key=lambda x: -x[1])))
-    print("By context: " + "  ".join(f"{bucket_label(i)} {pct(v, tot)}" for i, v in sorted(by_ctx.items())))
-    print("\nRole              Model    Cost USD  Share")
-    for (r, f), v in sorted(by_role.items(), key=lambda x: -x[1]):
-        print(f"{r[:17]:17} {f:7} {v:9,.0f}  {pct(v, tot)}")
-    print(f"\nTop {args.top} sessions")
-    for s in sorted(sessions, key=lambda s: -s["cost"])[: args.top]:
-        print(
-            f"{s['cost']:8,.0f}  {s['role'][:16]:16} {s['models']:12} calls {s['calls']:5}  "
-            f"peak {s['peak_context'] // 1000}k  {s['file']}"
-        )
+        print(json.dumps(out, indent=2, default=str))
     return 0
 
 

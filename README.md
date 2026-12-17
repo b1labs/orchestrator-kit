@@ -54,7 +54,8 @@ Work stops in three places until someone decides: your answers to the plan quest
 | 🔍 Reviewer | by risk | one wide review per pull request, every finding as an exact fix |
 | 🔎 Researcher, triage | cheaper | web, docs and code research with sources |
 | 🔁 Starter | cheaper | started once by you; starts every Orchestrator, so the handover chain never hits the platform's depth limit |
-| 📦 Merge clerk | cheaper | started once by you; runs the full-check queue and the merge after review, so the Orchestrator's context lasts longer |
+| 📦 Merge clerk | cheaper | started by the starter; runs the full-check queue and the merge after review, so the Orchestrator's context lasts longer |
+| 📈 Improver | strongest, short | started by the starter every 24 hours; compares usage and quality with the day before and proposes at most three changes |
 | 💬 Asker | cheaper | asks you a question batch in its own session and relays your answers, so the Orchestrator never waits |
 
 Sonnet where possible, Opus where needed. Your rules override any of this at any time, also just for a few days. Details in [`models.md`](.orchestrator/models.md).
@@ -91,7 +92,7 @@ You are the Orchestrator. Read .orchestrator/README.md and start.
 
 Its first job is a setup checklist. It reads your project, drafts quality criteria and a merge gate for your stack, proposes the first rules, and asks you everything in one batch of questions with recommendations. From then on you just talk to it.
 
-Once handovers happen every few hours, start the starter too: one more session on a cheap model, with the prompt in [`briefs/starter.md`](.orchestrator/briefs/starter.md). From then on it starts every new Orchestrator, and you never restart the chain by hand. When merges are frequent, start the merge clerk the same way ([`briefs/clerk.md`](.orchestrator/briefs/clerk.md)), in auto mode: it takes the mechanical merge steps off the Orchestrator.
+Once handovers happen every few hours, start the starter too: one more session on a cheap model, with the prompt in [`briefs/starter.md`](.orchestrator/briefs/starter.md). From then on it starts every new Orchestrator, and you never restart the chain by hand. Start the starter in auto mode: the sessions it starts inherit that mode. When merges are frequent, the Orchestrator asks it for a merge clerk ([`briefs/clerk.md`](.orchestrator/briefs/clerk.md)), which takes the mechanical merge steps off the Orchestrator. The starter also runs the improver ([`briefs/improver.md`](.orchestrator/briefs/improver.md)) once a day: it reads `usage-report`, compares with the day before and proposes changes, which the Orchestrator or you decide.
 
 Keep `.orchestrator/` in git (a private repository, or the project repository if that is private). The Orchestrator commits and pushes it at every handover. On the source project the whole memory once lived on one machine without git; avoid that first.
 
@@ -147,7 +148,7 @@ The Orchestrator runs these itself; hooks run some of them automatically.
 | `orch handover` | final check, then commit and push the memory; a failure stops the handover |
 | `orch setup` | registers the git pre-commit hook and the Claude Code hooks, once per project |
 | `roadmap-html` | renders `roadmap.md` (or any kit Markdown file) to one self-contained HTML page for the owner |
-| `usage-report` | where the tokens went: by role, model, context size and session |
+| `usage-report` | where the usage goes: cost and tokens per day, hour, role and session, Orchestrator lifetimes, merges per hour and cost per merge, the change against the previous window (`report --compare`) |
 
 Hooks warn inside a session and never block in the middle of work. Blocking only happens at handover and in the git pre-commit hook, which also scans for leaked secrets. Nothing in the kit starts or resumes agent sessions on its own; the starter starts an Orchestrator only when the current one asks. Install details: [`hooks/README.md`](.orchestrator/hooks/README.md).
 
@@ -186,7 +187,7 @@ AGENTS.snippet.md          the same, as a block for an existing AGENTS.md
   orch.conf                limits for the checks
   bin/                     orch, usage-report, roadmap-html
   hooks/                   Claude Code hooks, git pre-commit hook, install notes
-  briefs/                  role briefs: coder, planner, reviewer, re-check, researcher, triage, asker, starter, clerk
+  briefs/                  role briefs: coder, planner, reviewer, re-check, researcher, triage, asker, starter, clerk, improver
   plans/, reviews/         plan template, plans, one review file per pull request
   quality/                 criteria, review rules, merge gate, verdict format
   log/, handoffs/          one log file per day, relay notes between sessions
