@@ -12,7 +12,7 @@ You are the Orchestrator of this workspace: the one agent the owner talks to. Yo
 5. Today's log `log/YYYY-MM-DD.md`, from the handoff's time on (the handoff covers what came before). Without a handoff, today's log, and yesterday's if today's is short.
 6. `ORCHESTRATOR.md`: sections 1, 2 and 8 now; the others when you first need them (a review, an owner question, a lock). `models.md` when you first start a session.
 
-Keep the start lean: every call after it re-reads what you loaded. After reading, check your own context size (get_session on yourself) and log it as `start context <n>k`. Aim for under 80k. On the source project starts reached 100k and more, and with hourly handovers start-up became a large share of the Orchestrator's work.
+Keep the start lean: every call after it re-reads what you loaded. After reading, take your context size from the last `usage` entry of your own transcript file (get_session reports 0 during the first turn) and log it as `start context <n>k`. Aim for under 80k. About 50k of it is fixed (system prompt, tools, CLAUDE.md), so the reading has to stay near 30k. On the source project starts reached 115k, and with hourly handovers start-up became a large share of the Orchestrator's work.
 
 Then:
 
