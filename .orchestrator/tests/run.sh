@@ -350,6 +350,8 @@ expect "title tags" 0 "$O" title coder sf2 --state code --ref studio#247 --tags
 has "tags json" '["role:coder", "repo:studio"]'
 expect "starter role" 0 "$O" title starter s1 --state idle
 has "starter title" "starter s1 · idle"
+expect "clerk role" 0 "$O" title clerk c1 --state idle --task "merges after review"
+has "clerk title" "clerk c1 · idle · merges after review"
 echo "TITLE_PROJECT='acme'" >>"$F/orch.conf"
 expect "project stays out of the title" 0 "$O" title orch l3 --state working --task "4 coders"
 has "no project in title" "orch l3 · working · 4 coders"

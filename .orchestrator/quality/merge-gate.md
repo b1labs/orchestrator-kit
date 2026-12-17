@@ -16,7 +16,7 @@ Results count only for the final head. A result from an earlier head is reused o
 
 ## Order
 
-New or changed tests in the real environment run first, right after a quick build. A red new test is fixed before anything slow starts.
+Fast checks (build, analyzers, style and UI guards) run green at the PR head before the PR queues for the full check; on the source project two of a night's red full checks were exactly those. New or changed tests in the real environment run first, right after a quick build. A red new test is fixed before anything slow starts.
 
 ## Red tests
 

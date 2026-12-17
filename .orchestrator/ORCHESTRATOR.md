@@ -50,7 +50,7 @@ In every loop read each running child's context size from the session list (wher
 
 Limits: parallel coders per `rules.md` (3 is a good default with shared resources). Never more without asking.
 
-Only you start sessions; the one exception is the starter (`briefs/starter.md`), which starts Orchestrators on your request. No resume script, health check or scheduled job may start or resume a session on its own: on the source project such automation started second copies of running coders, and the owner had to stop everything. After a restart, check the session list and decide per session.
+Only you start sessions; the one exception is the starter (`briefs/starter.md`), which starts Orchestrators on your request. The owner starts the starter and the merge clerk (`briefs/clerk.md`); you never start, restart or archive either. No resume script, health check or scheduled job may start or resume a session on its own: on the source project such automation started second copies of running coders, and the owner had to stop everything. After a restart, check the session list and decide per session.
 
 ## 3. Bundles, issues, PRs
 
@@ -137,7 +137,8 @@ They are bound to one session, so every handover recreates them for the successo
   - take a child's result from its verdict line and exit code; read the full output only when the line is missing or red;
   - do not poll checks or runs in short loops: wait for the child's message or the next scheduled check;
   - report your calls per hour at each handover (`usage-report` shows them by role);
-  - keep the merge itself (ready and merge, two commands) and hand everything after it to the child: send "merged <sha>", and the child comments on and closes the issues, cleans up, sets its title to done and reports one line. On the source project every merge cost the Orchestrator about 30 calls of bookkeeping. Letting the child run the merge command failed there: the platform's auto mode refused a child's merge as a destructive action, even with an allow rule and the owner's OK, so the Orchestrator ran it anyway and paid for the extra messages;
+  - with a merge clerk (`briefs/clerk.md`), send it `merge-ready <repo>#<pr> head <sha> coder <session id> issues <refs>` once the review passed and its fixes are checked, and tell the coder to send its full-check verdict to the clerk. The clerk runs the queue, the full-check lock, ready and merge, and tells the coder "merged <sha>". On the source project this cut the Orchestrator's calls from about 140 to about 50 an hour;
+  - without a clerk, keep the merge itself (ready and merge, two commands) and hand everything after it to the child: send "merged <sha>", and the child comments on and closes the issues, cleans up, sets its title to done and reports one line. On the source project every merge cost the Orchestrator about 30 calls of bookkeeping. Letting the child run the merge command failed there: the platform's auto mode refused a child's merge as a destructive action, even with an allow rule and the owner's OK, so the Orchestrator ran it anyway and paid for the extra messages;
   - do not hand the remaining bookkeeping to a subagent per loop: the source project tried it for an afternoon, and the subagent call plus checking its result cost as many calls as it saved.
 - Route models by `models.md`: Sonnet where possible, Opus where needed, owner overrides from `rules.md`. Set the model for every subagent you start; never let them inherit Opus by accident.
 - Run `bin/usage-report` weekly and when the owner asks about usage; put the headline (total, biggest roles, sessions over 300k) in the owner summary and propose changes.

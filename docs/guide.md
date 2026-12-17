@@ -20,6 +20,7 @@ Everything that must survive lives in files or on GitHub. Context windows are tr
 | Re-check (rare) | cheaper model, fresh context | checks only the fix delta when a fix changed the design | re-reviewing everything |
 | Researcher | cheaper model, read-only | web and hands-on research with sources | editing repos |
 | Starter | cheaper model, started once by the owner | starts every Orchestrator on the lock holder's request, so the chain stays at depth 1 | starting anything on its own, writing files |
+| Merge clerk | cheaper model, started once by the owner in auto mode | full-check queue and lock, verdict check, ready and merge, "merged <sha>" to the coder, log line | deciding what merges, reviewing, editing code, starting sessions |
 | Asker | cheaper model, low effort, one per topic | shows the owner the context, asks the question batch, relays the answers verbatim | deciding, interpreting, any other tool |
 
 ## 3. Sessions or subagents
@@ -174,6 +175,7 @@ Session length costs more than model choice. Every turn re-reads the whole conte
 | Docs describe an old process | fold stable rules into the docs weekly; pull before reading |
 | Merges drown in extra checks | closed merge gate list, time box |
 | Duplicate sessions after a restart | only the lock holder starts sessions; no auto-resume |
+| The Orchestrator fills its context within an hour, mostly with merge bookkeeping (about 140 calls an hour) | a merge clerk on a cheap model runs the pipeline after review; Orchestrator calls fell to about 50 an hour |
 | The handover chain hits the platform's depth limit about daily and the owner restarts it | a starter session at depth 0 starts every Orchestrator; coders ask the Orchestrator for successors |
 | Coordination folder fills with run output (2 GB, 600 flat briefs) | notes/<child>/, briefs/<date>/, weekly retention |
 | Limits change often and contradict each other | one rewritten "Current limits" block at the top of rules.md |

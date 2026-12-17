@@ -54,6 +54,7 @@ Work stops in three places until someone decides: your answers to the plan quest
 | 🔍 Reviewer | by risk | one wide review per pull request, every finding as an exact fix |
 | 🔎 Researcher, triage | cheaper | web, docs and code research with sources |
 | 🔁 Starter | cheaper | started once by you; starts every Orchestrator, so the handover chain never hits the platform's depth limit |
+| 📦 Merge clerk | cheaper | started once by you; runs the full-check queue and the merge after review, so the Orchestrator's context lasts longer |
 | 💬 Asker | cheaper | asks you a question batch in its own session and relays your answers, so the Orchestrator never waits |
 
 Sonnet where possible, Opus where needed. Your rules override any of this at any time, also just for a few days. Details in [`models.md`](.orchestrator/models.md).
@@ -90,7 +91,7 @@ You are the Orchestrator. Read .orchestrator/README.md and start.
 
 Its first job is a setup checklist. It reads your project, drafts quality criteria and a merge gate for your stack, proposes the first rules, and asks you everything in one batch of questions with recommendations. From then on you just talk to it.
 
-Once handovers happen every few hours, start the starter too: one more session on a cheap model, with the prompt in [`briefs/starter.md`](.orchestrator/briefs/starter.md). From then on it starts every new Orchestrator, and you never restart the chain by hand.
+Once handovers happen every few hours, start the starter too: one more session on a cheap model, with the prompt in [`briefs/starter.md`](.orchestrator/briefs/starter.md). From then on it starts every new Orchestrator, and you never restart the chain by hand. When merges are frequent, start the merge clerk the same way ([`briefs/clerk.md`](.orchestrator/briefs/clerk.md)), in auto mode: it takes the mechanical merge steps off the Orchestrator.
 
 Keep `.orchestrator/` in git (a private repository, or the project repository if that is private). The Orchestrator commits and pushes it at every handover. On the source project the whole memory once lived on one machine without git; avoid that first.
 
@@ -185,7 +186,7 @@ AGENTS.snippet.md          the same, as a block for an existing AGENTS.md
   orch.conf                limits for the checks
   bin/                     orch, usage-report, roadmap-html
   hooks/                   Claude Code hooks, git pre-commit hook, install notes
-  briefs/                  role briefs: coder, planner, reviewer, re-check, researcher, triage, asker, starter
+  briefs/                  role briefs: coder, planner, reviewer, re-check, researcher, triage, asker, starter, clerk
   plans/, reviews/         plan template, plans, one review file per pull request
   quality/                 criteria, review rules, merge gate, verdict format
   log/, handoffs/          one log file per day, relay notes between sessions
