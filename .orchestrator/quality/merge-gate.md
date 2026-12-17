@@ -6,7 +6,7 @@ Why: without a closed list every review and plan adds one more check (extra test
 
 ## The gate (all of it, nothing more)
 
-- [ ] Full check of the repo (`<command>`, about <n> min) green, except tests on the red-test baseline. It runs under `lock/full-check`, one at a time. Before allowing a second slot, measure the host's peak load during one full check: on the source project one full check alone saturated a 6-core host.
+- [ ] Full check of the repo (`<command>`, about <n> min) green, except tests on the red-test baseline. It runs under `lock/full-check`, one at a time, and under a hard memory cap (ORCHESTRATOR.md, section 1). Before allowing a second slot, measure the host's peak load during one full check: on the source project one full check alone saturated a 6-core host.
 - [ ] Platform builds the project ships for: `<list>`.
 - [ ] Targeted tests of the changed areas in a real environment: `<command with area filter>`, at most <n> minutes.
 - [ ] The one final review (quality/review.md) done, its instruction met.
@@ -16,7 +16,7 @@ Results count only for the final head. A result from an earlier head is reused o
 
 ## Order
 
-New or changed tests in the real environment run first, right after a quick build. A red new test is fixed before anything slow starts.
+Fast checks (build, analyzers, style and UI guards) run green at the PR head before the PR queues for the full check; on the source project two of a night's red full checks were exactly those. New or changed tests in the real environment run first, right after a quick build. A red new test is fixed before anything slow starts.
 
 ## Red tests
 

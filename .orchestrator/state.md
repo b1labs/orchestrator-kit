@@ -9,7 +9,7 @@ setup: not done
 - Session: (id), level (n-th Orchestrator), model, since (time). Lock: orchestrator.lock.
 - Last commit and push of .orchestrator/: (time, ok or failing and why).
 - Context at last check: (tokens).
-- Lineage depth: (n of cap). Starter: (session id, its depth) or none.
+- Lineage depth: (n of cap). Starter: (session id, its depth) or none. Merge clerk: (session id) or none.
 - Scheduled tasks bound to this session: (wake-up, daily hygiene, reminders: id and schedule).
 
 ## Running children

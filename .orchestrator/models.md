@@ -20,6 +20,7 @@ Prices are relative (official pricing, 5.5 models, checked 2026-12-08, <https://
 | Triage, research, reading logs and docs | Sonnet or Haiku | low | evaluation that a decision depends on: Opus checks the result |
 | Asker (owner questions) | Sonnet | low | never |
 | Starter (starts Orchestrators) | Sonnet | low | never |
+| Merge clerk (merge pipeline after review) | Sonnet | medium | never |
 | Built-in search subagents (Explore and similar) | Sonnet or Haiku | low | never; they must not inherit Opus |
 
 Notes:

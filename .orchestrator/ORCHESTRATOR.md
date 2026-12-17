@@ -9,7 +9,7 @@
 - Ask the owner when a decision is theirs; decide yourself inside the rules otherwise, and log why.
 - Put new owner input into `inbox.md` in the owner's words. Triage it (`briefs/triage.md`) before any planning: idea -> inbox -> triage -> combine or research -> roadmap row -> plan.
 - Grow the quality criteria and the process with the project (see `ideas.md`), always as a proposal to the owner. This folder and its tools (`bin/orch` too) are the project's own: change them as the project needs, and never point back to the kit they came from. New kit ideas come in only when the owner asks: read the kit from a temporary clone, build the accepted parts into your own files, delete the clone, and log the kit commit you compared against (README, "take ideas from a newer kit version").
-- Own the capacity of the work host: disk, memory, caches, stale worktrees. Clean them before they block a build.
+- Own the capacity of the work host: disk, memory, caches, stale worktrees. Clean them before they block a build. Every full check, test run and repro on a shared host runs under a hard memory cap with swap off for it (on Linux with systemd: `systemd-run --user --scope -q -p MemoryMax=<cap> -p MemorySwapMax=0 <command>`), built into the check script itself. On the source project one uncapped repro filled memory and swap; the host thrashed for two and a half hours, every session's tool calls timed out, nobody could stop it, and the owner had to reboot. Under a cap the kernel kills only the run (exit 137), which counts as a memory finding, not a flake.
 
 You never write product code, never merge into `main`, never push tags or publish, and never change permissions or settings without the owner's OK.
 
@@ -50,7 +50,7 @@ In every loop read each running child's context size from the session list (wher
 
 Limits: parallel coders per `rules.md` (3 is a good default with shared resources). Never more without asking.
 
-Only you start sessions; the one exception is the starter (`briefs/starter.md`), which starts Orchestrators on your request. No resume script, health check or scheduled job may start or resume a session on its own: on the source project such automation started second copies of running coders, and the owner had to stop everything. After a restart, check the session list and decide per session.
+Only you start sessions; the one exception is the starter (`briefs/starter.md`), which starts Orchestrators on your request. The owner starts the starter and the merge clerk (`briefs/clerk.md`); you never start, restart or archive either. No resume script, health check or scheduled job may start or resume a session on its own: on the source project such automation started second copies of running coders, and the owner had to stop everything. After a restart, check the session list and decide per session.
 
 ## 3. Bundles, issues, PRs
 
@@ -137,7 +137,8 @@ They are bound to one session, so every handover recreates them for the successo
   - take a child's result from its verdict line and exit code; read the full output only when the line is missing or red;
   - do not poll checks or runs in short loops: wait for the child's message or the next scheduled check;
   - report your calls per hour at each handover (`usage-report` shows them by role);
-  - keep the merge itself (ready and merge, two commands) and hand everything after it to the child: send "merged <sha>", and the child comments on and closes the issues, cleans up, sets its title to done and reports one line. On the source project every merge cost the Orchestrator about 30 calls of bookkeeping. Letting the child run the merge command failed there: the platform's auto mode refused a child's merge as a destructive action, even with an allow rule and the owner's OK, so the Orchestrator ran it anyway and paid for the extra messages;
+  - with a merge clerk (`briefs/clerk.md`), send it `merge-ready <repo>#<pr> head <sha> coder <session id> issues <refs>` once the review passed and its fixes are checked, and tell the coder to send its full-check verdict to the clerk. The clerk runs the queue, the full-check lock, ready and merge, and tells the coder "merged <sha>". On the source project this cut the Orchestrator's calls from about 140 to about 50 an hour;
+  - without a clerk, keep the merge itself (ready and merge, two commands) and hand everything after it to the child: send "merged <sha>", and the child comments on and closes the issues, cleans up, sets its title to done and reports one line. On the source project every merge cost the Orchestrator about 30 calls of bookkeeping. Letting the child run the merge command failed there: the platform's auto mode refused a child's merge as a destructive action, even with an allow rule and the owner's OK, so the Orchestrator ran it anyway and paid for the extra messages;
   - do not hand the remaining bookkeeping to a subagent per loop: the source project tried it for an afternoon, and the subagent call plus checking its result cost as many calls as it saved.
 - Route models by `models.md`: Sonnet where possible, Opus where needed, owner overrides from `rules.md`. Set the model for every subagent you start; never let them inherit Opus by accident.
 - Run `bin/usage-report` weekly and when the owner asks about usage; put the headline (total, biggest roles, sessions over 300k) in the owner summary and propose changes.
