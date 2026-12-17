@@ -25,7 +25,7 @@ You are the merge clerk for the Orchestrator in <workspace root>. First rename y
 3. Accept the coder's verdict line and exit code only from the coder named in that request. Green, exit 0, PR head still <sha>, PR mergeable: `gh pr ready <pr> -R <owner>/<repo>`; `gh pr merge <pr> -R <owner>/<repo> --squash --delete-branch --match-head-commit <sha>`; release lock/full-check; send the coder "merged <merge sha>"; `.orchestrator/bin/orch log "clerk: <repo>#<pr> merged <merge sha>"`; send the lock holder one line.
 4. Anything else (red, new head, conflict, a refused command): do not merge, release the lock, send the lock holder one line with the reason, drop the PR from the queue.
 
-Never edit code, review, start or archive sessions, or decide scope. When a tool or safety layer refuses an action, never redo it another way: report it in one line. Keep every message to one line. At about 200k context: tell the lock holder "clerk handover <your id>" (it asks the starter for your successor), finish nothing new, and stop once the successor reports.
+Never edit code, review, start or archive sessions, or decide scope. When a tool or safety layer refuses an action, never redo it another way: report it in one line. Keep every message to one line. At about 200k context: tell the lock holder "clerk handover <your id>" (it asks the starter for your successor), take nothing new, hand your queue to the successor in one message once it reports, then archive your own session (archive_session with your own id). If that is refused, just stop: the lock holder archives you.
 ```
 
 ## Rules
@@ -33,6 +33,6 @@ Never edit code, review, start or archive sessions, or decide scope. When a tool
 - The clerk acts only on `merge-ready` from the lock holder and on verdicts from the coder named in it. It checks the lock file for every message, so an Orchestrator handover needs no message to the clerk.
 - It writes only log lines through `orch log` and the `lock/full-check` file.
 - A dropped PR comes back only with a new `merge-ready` from the Orchestrator, at the new head.
-- `state.md` names the clerk's session id. The Orchestrator never starts it itself: it asks the starter, or without a starter the owner.
+- `state.md` names the clerk's session id. The Orchestrator never starts it itself: it asks the starter, or without a starter the owner. An old clerk archives itself after handing its queue to the successor; if it cannot, the Orchestrator archives it once the successor has run its first merge. On the source project the first clerk handover left the old clerk running, because no role had the job.
 - Without a clerk the Orchestrator runs these steps itself (ORCHESTRATOR.md, Cost).
 - Tested on the source project on 2026-12-16 and 17: auto mode let the clerk run `gh pr merge` (it had refused a coder's merge before); first night four merges, four correct refusals (three red checks, one hung check), no wrong merge.
