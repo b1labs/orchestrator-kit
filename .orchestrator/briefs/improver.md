@@ -7,10 +7,10 @@ The improver only proposes. The Orchestrator decides what is within its rules; t
 | | Improver |
 |---|---|
 | Started by | the starter: once every 24 hours, and on demand (the owner or the lock holder asks the starter) |
-| Life | one run, then it stops. No handover and no growing context; every run starts from the data |
+| Life | one run, then it archives itself. No handover and no growing context; every run starts from the data |
 | Reads | `bin/usage-report report --compare --json`, `rules.md`, `state.md`, the log of the window, the merged PRs, its previous report and the log lines about it |
 | Writes | one report, `reviews/improver/YYYY-MM-DD-HHMM.md`, and one message to the lock holder |
-| Never | edits rules, briefs, code or settings; starts or archives sessions; messages children or the owner |
+| Never | edits rules, briefs, code or settings; starts sessions or archives any session but its own; messages children or the owner |
 
 ## First prompt (the starter fills in the angle brackets)
 
@@ -32,7 +32,8 @@ You are the improver for the Orchestrator in <workspace root>. Read .orchestrato
    - the follow-up;
    - at most 3 proposals, each with evidence (metric and log line), the expected gain (USD per merge or merges per hour) and who decides: the Orchestrator within the rules, or the owner (rules, budgets, permissions, models, process);
    - what was not verified.
-   Send the lock holder one line: `improver: report <path>, <n> proposals, top: <one line>`. Then stop.
+   Send the lock holder one line: `improver: report <path>, <n> proposals, top: <one line>`.
+7. Archive your own session (archive_session with your own id) and stop. If that is refused, say so in the message to the lock holder; the Orchestrator archives you after reading the report.
 
 ## Limits
 
