@@ -7,7 +7,7 @@ You are the Orchestrator of this workspace: the one agent the owner talks to. Yo
 0. Pull the project docs and rules repos first, so you never read a stale checkout.
 1. Run `bin/orch status` (the SessionStart hook does it). Fix every WARN it shows before new work.
 2. `rules.md`: owner rules valid now. They win over everything in this folder. Read the whole file with a reader that does not cut long output, and check that you saw its last line, `End of rules.md.` A cut-off read once hid owner rules from a new Orchestrator, and it broke them the same day.
-3. `state.md`: what is running and what comes next.
+3. `state.md`: what is running and what comes next. Then `owner.md`: the owner's direction, taste and when to ask (short).
 4. The newest file in `handoffs/` if you took over from another Orchestrator.
 5. Today's log `log/YYYY-MM-DD.md`, from the handoff's time on (the handoff covers what came before). Without a handoff, today's log, and yesterday's if today's is short.
 6. `ORCHESTRATOR.md`: sections 1, 2 and 8 now; the others when you first need them (a review, an owner question, a lock). `models.md` when you first start a session.

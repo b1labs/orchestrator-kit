@@ -25,6 +25,7 @@ You are the improver for the Orchestrator in <workspace root>. Read .orchestrato
 3. Causes: for the two or three worst findings, read the log lines behind them (grep and line ranges, never whole days). Name a cause, not a symptom. For example, "coder cost per merge doubled" becomes "three coders ran Opus UX audits".
 4. Quality next to cost: reverts, red full checks, review findings at high or medium, reopened issues. A cheaper process that ships worse work is not an improvement.
 5. Follow-up: for each proposal of the previous report, note whether it was applied and whether its metric moved. Keep the ones that worked and drop the others.
+   Once a week (the Monday run): calibrate `owner.md`. Per topic, count the asker answers of the last 7 days, and how often the owner took the recommendation. Propose moving a topic to "decide yourself" when the owner always agreed (at least 3 answers). Propose moving it to "ask me" when the owner chose differently or marked a solo decision "not ok". These are owner-level proposals.
 6. Write the report:
    - a verdict in two sentences;
    - the key metrics (previous, now, change);

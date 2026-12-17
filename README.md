@@ -72,6 +72,8 @@ Orchestrator ──▶ coders, planners, reviewers, askers (and archives them wh
 
 You start the first Orchestrator yourself for the setup, and the starter right after it. From then on the only session you start is a new starter, when the old one reaches its depth limit (on the source project about once a month).
 
+How the Orchestrator learns you: `owner.md` holds your direction, your taste and two lists, "ask me" and "decide yourself". Every answer you give through an asker can add a line, and once a week you mark its most important solo decisions ok or not ok. So it asks less where you always agree and more where you often decide differently.
+
 How the process improves itself: the improver compares the last 24 hours with the 24 hours before (`usage-report report --compare`), looks for causes in the log, and proposes at most three changes with evidence. The Orchestrator applies or declines the ones within its rules and logs why; the rest come to you through an asker. The next run checks whether the changes moved the numbers, so what did not help is undone. Nobody but you changes your rules.
 
 ## 🚀 Quick start
@@ -195,6 +197,7 @@ AGENTS.snippet.md          the same, as a block for an existing AGENTS.md
   README.md                the Orchestrator's start page: read order, loop, setup checklist
   ORCHESTRATOR.md          the playbook
   rules.md, state.md       your current rules, and what is running now
+  owner.md                 your direction, taste, and when the Orchestrator asks you or decides itself
   roadmap.md               the order of work that has not started yet
   inbox.md                 your ideas in your words, triaged before planning
   models.md                model routing, context limits, token hygiene, overrides
