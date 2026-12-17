@@ -60,6 +60,20 @@ Work stops in three places until someone decides: your answers to the plan quest
 
 Sonnet where possible, Opus where needed. Your rules override any of this at any time, also just for a few days. Details in [`models.md`](.orchestrator/models.md).
 
+Who starts whom:
+
+```text
+You ── start once ──▶ Starter (auto mode, depth 0)
+                        ├─▶ Orchestrator    when the current one hands over (about 300k)
+                        ├─▶ Merge clerk     when the Orchestrator asks (first start, or the old clerk at about 200k)
+                        └─▶ Improver        every 24 hours; one run, then it archives itself
+Orchestrator ──▶ coders, planners, reviewers, askers (and archives them when done)
+```
+
+You start the first Orchestrator yourself for the setup, and the starter right after it. From then on the only session you start is a new starter, when the old one reaches its depth limit (on the source project about once a month).
+
+How the process improves itself: the improver compares the last 24 hours with the 24 hours before (`usage-report report --compare`), looks for causes in the log, and proposes at most three changes with evidence. The Orchestrator applies or declines the ones within its rules and logs why; the rest come to you through an asker. The next run checks whether the changes moved the numbers, so what did not help is undone. Nobody but you changes your rules.
+
 ## 🚀 Quick start
 
 Open Claude Code in the root of your project (the repository, or the folder that holds several repositories) and paste this prompt:
@@ -92,7 +106,7 @@ You are the Orchestrator. Read .orchestrator/README.md and start.
 
 Its first job is a setup checklist. It reads your project, drafts quality criteria and a merge gate for your stack, proposes the first rules, and asks you everything in one batch of questions with recommendations. From then on you just talk to it.
 
-Once handovers happen every few hours, start the starter too: one more session on a cheap model, with the prompt in [`briefs/starter.md`](.orchestrator/briefs/starter.md). From then on it starts every new Orchestrator, and you never restart the chain by hand. Start the starter in auto mode: the sessions it starts inherit that mode. When merges are frequent, the Orchestrator asks it for a merge clerk ([`briefs/clerk.md`](.orchestrator/briefs/clerk.md)), which takes the mechanical merge steps off the Orchestrator. The starter also runs the improver ([`briefs/improver.md`](.orchestrator/briefs/improver.md)) once a day: it reads `usage-report`, compares with the day before and proposes changes, which the Orchestrator or you decide.
+When the setup is done, start the starter: one more session on a cheap model, **in auto mode**, with the prompt in [`briefs/starter.md`](.orchestrator/briefs/starter.md). The sessions it starts inherit that mode. From then on it starts every new Orchestrator, so you never restart the chain by hand; the merge clerk ([`briefs/clerk.md`](.orchestrator/briefs/clerk.md)) when the Orchestrator asks for one; and the improver ([`briefs/improver.md`](.orchestrator/briefs/improver.md)) once a day. You keep talking to the Orchestrator; answers to its questions come through askers.
 
 Keep `.orchestrator/` in git (a private repository, or the project repository if that is private). The Orchestrator commits and pushes it at every handover. On the source project the whole memory once lived on one machine without git; avoid that first.
 
@@ -150,7 +164,7 @@ The Orchestrator runs these itself; hooks run some of them automatically.
 | `roadmap-html` | renders `roadmap.md` (or any kit Markdown file) to one self-contained HTML page for the owner |
 | `usage-report` | where the usage goes: cost and tokens per day, hour, role and session, Orchestrator lifetimes, merges per hour and cost per merge, the change against the previous window (`report --compare`) |
 
-Hooks warn inside a session and never block in the middle of work. Blocking only happens at handover and in the git pre-commit hook, which also scans for leaked secrets. Nothing in the kit starts or resumes agent sessions on its own; the starter starts an Orchestrator only when the current one asks. Install details: [`hooks/README.md`](.orchestrator/hooks/README.md).
+Hooks warn inside a session and never block in the middle of work. Blocking only happens at handover and in the git pre-commit hook, which also scans for leaked secrets. Nothing in the kit starts or resumes agent sessions on its own: the starter starts an Orchestrator or a clerk only when the lock holder asks, and the improver on its daily schedule. Install details: [`hooks/README.md`](.orchestrator/hooks/README.md).
 
 The tools run on Linux and macOS (including the stock bash 3.2 and BSD tools there). They need git, and jq or python3 for the hooks; `usage-report` needs python3.
 
