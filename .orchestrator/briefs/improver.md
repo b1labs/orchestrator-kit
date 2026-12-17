@@ -33,7 +33,7 @@ You are the improver for the Orchestrator in <workspace root>. Read .orchestrato
    - at most 3 proposals, each with evidence (metric and log line), the expected gain (USD per merge or merges per hour) and who decides: the Orchestrator within the rules, or the owner (rules, budgets, permissions, models, process);
    - what was not verified.
    Send the lock holder one line: `improver: report <path>, <n> proposals, top: <one line>`.
-7. Archive your own session (archive_session with your own id) and stop. If that is refused, say so in the message to the lock holder; the Orchestrator archives you after reading the report.
+7. Archive your own session (archive_session with your own id) and stop. If that is refused, just stop: the Orchestrator archives a finished improver after reading its report.
 
 ## Limits
 
