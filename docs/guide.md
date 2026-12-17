@@ -176,6 +176,7 @@ Session length costs more than model choice. Every turn re-reads the whole conte
 | Merges drown in extra checks | closed merge gate list, time box |
 | Duplicate sessions after a restart | only the lock holder starts sessions; no auto-resume |
 | The Orchestrator fills its context within an hour, mostly with merge bookkeeping (about 140 calls an hour) | a merge clerk on a cheap model runs the pipeline after review; Orchestrator calls fell to about 50 an hour |
+| An uncapped test run fills memory and swap; the host thrashes, every agent's tools time out, the owner reboots | a hard memory cap with swap off for every heavy run, inside the check script |
 | The handover chain hits the platform's depth limit about daily and the owner restarts it | a starter session at depth 0 starts every Orchestrator; coders ask the Orchestrator for successors |
 | Coordination folder fills with run output (2 GB, 600 flat briefs) | notes/<child>/, briefs/<date>/, weekly retention |
 | Limits change often and contradict each other | one rewritten "Current limits" block at the top of rules.md |

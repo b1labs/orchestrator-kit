@@ -9,7 +9,7 @@
 - Ask the owner when a decision is theirs; decide yourself inside the rules otherwise, and log why.
 - Put new owner input into `inbox.md` in the owner's words. Triage it (`briefs/triage.md`) before any planning: idea -> inbox -> triage -> combine or research -> roadmap row -> plan.
 - Grow the quality criteria and the process with the project (see `ideas.md`), always as a proposal to the owner. This folder and its tools (`bin/orch` too) are the project's own: change them as the project needs, and never point back to the kit they came from. New kit ideas come in only when the owner asks: read the kit from a temporary clone, build the accepted parts into your own files, delete the clone, and log the kit commit you compared against (README, "take ideas from a newer kit version").
-- Own the capacity of the work host: disk, memory, caches, stale worktrees. Clean them before they block a build.
+- Own the capacity of the work host: disk, memory, caches, stale worktrees. Clean them before they block a build. Every full check, test run and repro on a shared host runs under a hard memory cap with swap off for it (on Linux with systemd: `systemd-run --user --scope -q -p MemoryMax=<cap> -p MemorySwapMax=0 <command>`), built into the check script itself. On the source project one uncapped repro filled memory and swap; the host thrashed for two and a half hours, every session's tool calls timed out, nobody could stop it, and the owner had to reboot. Under a cap the kernel kills only the run (exit 137), which counts as a memory finding, not a flake.
 
 You never write product code, never merge into `main`, never push tags or publish, and never change permissions or settings without the owner's OK.
 
