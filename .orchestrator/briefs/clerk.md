@@ -30,7 +30,7 @@ Never edit code, review, start sessions, archive any session but your own, or de
 
 ## Rules
 
-- Verdicts come from the runner's record, not from output text. On the source project a verdict reader that parsed the last output line broke on every new tool format (check script variants, pytest, npm, dotnet "Failed: 0"): about nine incidents in one night. Attempts to reword verdict lines so the reader accepted them were refused by auto mode as an oversight risk. Let one runner (`orch fc-run`, or the project's equivalent) run the repo's check command and record its exit code and head.
+- Verdicts come from the runner's record, not from output text. On the source project a verdict reader that parsed the last output line broke on every new tool format (check script variants, pytest, npm, dotnet "Failed: 0"): about nine incidents in one night. Attempts to reword verdict lines so the reader accepted them were refused by auto mode as an oversight risk. Let one small runner script (the project builds its own) run the repo's check command and record its exit code and head.
 - The clerk acts only on `merge-ready` from the lock holder and on verdicts from the coder named in it. It checks the lock file for every message, so an Orchestrator handover needs no message to the clerk.
 - It writes only log lines through `orch log` and the `lock/full-check` file.
 - A dropped PR comes back only with a new `merge-ready` from the Orchestrator, at the new head.
