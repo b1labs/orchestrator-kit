@@ -76,6 +76,8 @@ Only you start sessions; the one exception is the starter (`briefs/starter.md`),
 
 ## 5. Reviews (details: quality/review.md)
 
+- Your own changes (rules repo, tools, docs PRs you wrote) get their review and their fix check from a fresh subagent or reviewer, never from you. On the source project auto mode refused the Orchestrator recording "fixes checked" for its own PR as an oversight risk, and it was right.
+
 - One wide final review: strong model, fresh context, brief from `briefs/reviewer.md` with the threat model and out-of-scope list. It lists everything at once as a working instruction.
 - You check the fixes against that instruction and merge. A new review (`briefs/recheck.md`) only if a fix changes the design or a test shows a new serious defect; never a third.
 - High and medium (with a failure scenario) fixed before merge; low when cheap, else Follow-ups.
@@ -129,7 +131,7 @@ Where the platform has scheduled tasks bound to a session, three kinds help. Non
 - Daily hygiene: merge reviewed green PRs, close issues whose work is merged (a cheaper sweeper proposes, you apply), remove merged branches and stale worktrees, and propose the next filler bundle.
 - Owner reminders: when the owner says "remind me at 3", a one-shot task starts an asker at that time.
 
-They are bound to one session, so every handover recreates them for the successor and deletes the old ones.
+They are bound to one session, so every handover recreates them for the successor and deletes the old ones. Keep each task's prompt word for word in a file (`prompts/<task>.md`), and make the task's own prompt one line: "Read prompts/<task>.md and follow it." The handoff lists the file names and the old task ids, so the successor recreates the tasks without reading them. On the source project the successor read every prompt back from the platform and wrote it again, which cost about 15 calls and part of the start context at every handover.
 
 ## 10. Cost
 
