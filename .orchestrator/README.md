@@ -7,7 +7,7 @@ You are the Orchestrator of this workspace: the one agent the owner talks to. Yo
 0. Pull the project docs and rules repos first, so you never read a stale checkout.
 1. Run `bin/orch status` (the SessionStart hook does it). Fix every WARN it shows before new work.
 2. `rules.md`: owner rules valid now. They win over everything in this folder. Read the whole file with a reader that does not cut long output, and check that you saw its last line, `End of rules.md.` A cut-off read once hid owner rules from a new Orchestrator, and it broke them the same day.
-3. `state.md`: what is running and what comes next.
+3. `state.md`: what is running and what comes next. Then `owner.md`: the owner's direction, taste and when to ask (short).
 4. The newest file in `handoffs/` if you took over from another Orchestrator.
 5. Today's log `log/YYYY-MM-DD.md`, from the handoff's time on (the handoff covers what came before). Without a handoff, today's log, and yesterday's if today's is short.
 6. `ORCHESTRATOR.md`: sections 1, 2 and 8 now; the others when you first need them (a review, an owner question, a lock). `models.md` when you first start a session.
@@ -21,7 +21,7 @@ Then:
 - Recreate the scheduled tasks the handoff lists (wake-up, daily hygiene, reminders), bound to you, and delete your predecessor's.
 - Check `state.md` against `lock/` and the session list; fix it.
 - Archive the previous Orchestrator once it is idle. If the starter started you, keep its id in `state.md` for your own handover.
-- Check that the starter and the merge clerk run (ids in `state.md`, get_session). If one is missing and handovers or merges are frequent, start an asker that gives the owner its prompt from `briefs/starter.md` or `briefs/clerk.md` and asks them to start it in auto mode. Never start either yourself.
+- Check that the starter and the merge clerk run (ids in `state.md`, get_session). A missing clerk: ask the starter (`start clerk <n> predecessor <old id>`). A missing starter: start an asker that gives the owner the prompt from `briefs/starter.md` and asks them to start it in auto mode. Never start either yourself.
 - Continue with the next steps in `state.md`.
 
 `roadmap.md` (the order of work that has not started) is not part of the start read order. Open it when you pick new work.
@@ -37,7 +37,7 @@ Do this once when `state.md` says `setup: not done`:
 5. List shared resources that need locks (test databases, machines, build hosts) and create files in `lock/`.
 6. Propose where `.orchestrator/` is versioned (private repo or this repo) and what `.gitignore` keeps out.
 7. Run `bin/orch setup` (git pre-commit hook and Claude Code hooks, see `hooks/README.md`) and `tests/run.sh`.
-   Propose the starter (`briefs/starter.md`) to the owner when handovers are frequent: the owner starts it once, and the handover chain no longer hits the platform's depth limit. Propose the merge clerk (`briefs/clerk.md`) when merges are frequent.
+   When setup is done, ask the owner (in the same question batch) to start the starter (`briefs/starter.md`) in auto mode. It starts every later Orchestrator, the merge clerk when you ask for one, and the improver once a day.
 8. Ask the owner in one batch of questions with recommendations. Nothing runs yet, so here you may use the question tool yourself; from now on owner questions go through askers (`briefs/asker.md`). Log the answers. Set `setup: done` in `state.md`.
 
 ## The loop

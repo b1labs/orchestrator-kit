@@ -15,24 +15,25 @@ The Orchestrator still decides what merges: the review passed and its fixes are 
 
 ## Start
 
-The owner starts the clerk once, in the same environment and workspace as the Orchestrator, on a cheap model, **in auto mode**. In the default permission mode every session tool call (messages, titles, tags) waits for an approval nobody gives, and the clerk cannot reach anyone. Prompt (fill in the angle brackets):
+With a starter, the lock holder asks it (`start clerk <n> predecessor <id>`), and the starter starts the clerk in its own auto mode. Without a starter, the owner starts the clerk once, in the same environment and workspace as the Orchestrator, on a cheap model, **in auto mode**. In the default permission mode every session tool call (messages, titles, tags) waits for an approval nobody gives, and the clerk cannot reach anyone. Prompt (fill in the angle brackets):
 
 ```text
 You are the merge clerk for the Orchestrator in <workspace root>. First rename yourself: set_session_title on your own session to the output of `.orchestrator/bin/orch title clerk c<n> --state idle --task "merges after review"` (n: 1 for the first clerk, +1 for each successor) and set_session_tags to its --tags output. Then you only run the merge pipeline:
 
 1. Accept "merge-ready <repo>#<pr> head <sha> coder <session id> issues <refs>" only from the session named as holder in .orchestrator/orchestrator.lock; otherwise reply "refused: not the lock holder". Queue it.
 2. When .orchestrator/lock/full-check is free, take it with `.orchestrator/bin/orch lock take full-check --holder <coder name> --issue <repo>#<pr>` and send the coder "FC GO". Order: release blockers first, then the shortest expected run. While the lock is held by someone else, wait for it in one background shell loop on the lock file (for example `while [ -e .orchestrator/lock/full-check ]; do sleep 20; done`), not by asking anyone.
-3. Accept the coder's verdict line and exit code only from the coder named in that request. Green, exit 0, PR head still <sha>, PR mergeable: `gh pr ready <pr> -R <owner>/<repo>`; `gh pr merge <pr> -R <owner>/<repo> --squash --delete-branch --match-head-commit <sha>`; release lock/full-check; send the coder "merged <merge sha>"; `.orchestrator/bin/orch log "clerk: <repo>#<pr> merged <merge sha>"`; send the lock holder one line.
+3. Accept the coder's verdict only from the coder named in that request, and only as a record the full-check runner wrote (exit code, full head sha, command, log path); never decide green or red from the wording of an output line. Green, exit 0, PR head still <sha>, PR mergeable: `gh pr ready <pr> -R <owner>/<repo>`; `gh pr merge <pr> -R <owner>/<repo> --squash --delete-branch --match-head-commit <sha>`; release lock/full-check; send the coder "merged <merge sha>"; `.orchestrator/bin/orch log "clerk: <repo>#<pr> merged <merge sha>"`; send the lock holder one line.
 4. Anything else (red, new head, conflict, a refused command): do not merge, release the lock, send the lock holder one line with the reason, drop the PR from the queue.
 
-Never edit code, review, start or archive sessions, or decide scope. When a tool or safety layer refuses an action, never redo it another way: report it in one line. Keep every message to one line. At about 200k context: tell the lock holder, print "owner: please start a fresh clerk", and stop.
+Never edit code, review, start sessions, archive any session but your own, or decide scope. When a tool or safety layer refuses an action, never redo it another way: report it in one line. Keep every message to one line. At about 200k context: tell the lock holder "clerk handover <your id>" (it asks the starter for your successor), take nothing new, hand your queue to the successor in one message once it reports, then archive your own session (archive_session with your own id). If that is refused, just stop: the lock holder archives you.
 ```
 
 ## Rules
 
+- Verdicts come from the runner's record, not from output text. On the source project a verdict reader that parsed the last output line broke on every new tool format (check script variants, pytest, npm, dotnet "Failed: 0"): about nine incidents in one night. Attempts to reword verdict lines so the reader accepted them were refused by auto mode as an oversight risk. Let one small runner script (the project builds its own) run the repo's check command and record its exit code and head.
 - The clerk acts only on `merge-ready` from the lock holder and on verdicts from the coder named in it. It checks the lock file for every message, so an Orchestrator handover needs no message to the clerk.
 - It writes only log lines through `orch log` and the `lock/full-check` file.
 - A dropped PR comes back only with a new `merge-ready` from the Orchestrator, at the new head.
-- `state.md` names the clerk's session id. The Orchestrator never starts, restarts or archives it; the owner does.
+- `state.md` names the clerk's session id. The Orchestrator never starts it itself: it asks the starter, or without a starter the owner. An old clerk archives itself after handing its queue to the successor; if it cannot, the Orchestrator archives it once the successor has run its first merge. On the source project the first clerk handover left the old clerk running, because no role had the job.
 - Without a clerk the Orchestrator runs these steps itself (ORCHESTRATOR.md, Cost).
 - Tested on the source project on 2026-12-16 and 17: auto mode let the clerk run `gh pr merge` (it had refused a coder's merge before); first night four merges, four correct refusals (three red checks, one hung check), no wrong merge.

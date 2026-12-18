@@ -54,10 +54,27 @@ Work stops in three places until someone decides: your answers to the plan quest
 | 🔍 Reviewer | by risk | one wide review per pull request, every finding as an exact fix |
 | 🔎 Researcher, triage | cheaper | web, docs and code research with sources |
 | 🔁 Starter | cheaper | started once by you; starts every Orchestrator, so the handover chain never hits the platform's depth limit |
-| 📦 Merge clerk | cheaper | started once by you; runs the full-check queue and the merge after review, so the Orchestrator's context lasts longer |
+| 📦 Merge clerk | cheaper | started by the starter; runs the full-check queue and the merge after review, so the Orchestrator's context lasts longer |
+| 📈 Improver | strongest, short | started by the starter every 24 hours; compares usage and quality with the day before and proposes at most three changes |
 | 💬 Asker | cheaper | asks you a question batch in its own session and relays your answers, so the Orchestrator never waits |
 
 Sonnet where possible, Opus where needed. Your rules override any of this at any time, also just for a few days. Details in [`models.md`](.orchestrator/models.md).
+
+Who starts whom:
+
+```text
+You ── start once ──▶ Starter (auto mode, depth 0)
+                        ├─▶ Orchestrator    when the current one hands over (about 300k)
+                        ├─▶ Merge clerk     when the Orchestrator asks (first start, or the old clerk at about 200k)
+                        └─▶ Improver        every 24 hours; one run, then it archives itself
+Orchestrator ──▶ coders, planners, reviewers, askers (and archives them when done)
+```
+
+You start the first Orchestrator yourself for the setup, and the starter right after it. From then on the only session you start is a new starter, when the old one reaches its depth limit (on the source project about once a month).
+
+How the Orchestrator learns you: `owner.md` holds your direction, your taste and two lists, "ask me" and "decide yourself". Every answer you give through an asker can add a line, and once a week you mark its most important solo decisions ok or not ok. So it asks less where you always agree and more where you often decide differently.
+
+How the process improves itself: the improver compares the last 24 hours with the 24 hours before (`usage-report report --compare`), looks for causes in the log, and proposes at most three changes with evidence. The Orchestrator applies or declines the ones within its rules and logs why; the rest come to you through an asker. The next run checks whether the changes moved the numbers, so what did not help is undone. Nobody but you changes your rules.
 
 ## 🚀 Quick start
 
@@ -91,7 +108,7 @@ You are the Orchestrator. Read .orchestrator/README.md and start.
 
 Its first job is a setup checklist. It reads your project, drafts quality criteria and a merge gate for your stack, proposes the first rules, and asks you everything in one batch of questions with recommendations. From then on you just talk to it.
 
-Once handovers happen every few hours, start the starter too: one more session on a cheap model, with the prompt in [`briefs/starter.md`](.orchestrator/briefs/starter.md). From then on it starts every new Orchestrator, and you never restart the chain by hand. When merges are frequent, start the merge clerk the same way ([`briefs/clerk.md`](.orchestrator/briefs/clerk.md)), in auto mode: it takes the mechanical merge steps off the Orchestrator.
+When the setup is done, start the starter: one more session on a cheap model, **in auto mode**, with the prompt in [`briefs/starter.md`](.orchestrator/briefs/starter.md). The sessions it starts inherit that mode. From then on it starts every new Orchestrator, so you never restart the chain by hand; the merge clerk ([`briefs/clerk.md`](.orchestrator/briefs/clerk.md)) when the Orchestrator asks for one; and the improver ([`briefs/improver.md`](.orchestrator/briefs/improver.md)) once a day. You keep talking to the Orchestrator; answers to its questions come through askers.
 
 Keep `.orchestrator/` in git (a private repository, or the project repository if that is private). The Orchestrator commits and pushes it at every handover. On the source project the whole memory once lived on one machine without git; avoid that first.
 
@@ -147,9 +164,9 @@ The Orchestrator runs these itself; hooks run some of them automatically.
 | `orch handover` | final check, then commit and push the memory; a failure stops the handover |
 | `orch setup` | registers the git pre-commit hook and the Claude Code hooks, once per project |
 | `roadmap-html` | renders `roadmap.md` (or any kit Markdown file) to one self-contained HTML page for the owner |
-| `usage-report` | where the tokens went: by role, model, context size and session |
+| `usage-report` | where the usage goes: cost and tokens per day, hour, role and session, Orchestrator lifetimes, merges per hour and cost per merge, the change against the previous window (`report --compare`) |
 
-Hooks warn inside a session and never block in the middle of work. Blocking only happens at handover and in the git pre-commit hook, which also scans for leaked secrets. Nothing in the kit starts or resumes agent sessions on its own; the starter starts an Orchestrator only when the current one asks. Install details: [`hooks/README.md`](.orchestrator/hooks/README.md).
+Hooks warn inside a session and never block in the middle of work. Blocking only happens at handover and in the git pre-commit hook, which also scans for leaked secrets. Nothing in the kit starts or resumes agent sessions on its own: the starter starts an Orchestrator or a clerk only when the lock holder asks, and the improver on its daily schedule. Install details: [`hooks/README.md`](.orchestrator/hooks/README.md).
 
 The tools run on Linux and macOS (including the stock bash 3.2 and BSD tools there). They need git, and jq or python3 for the hooks; `usage-report` needs python3.
 
@@ -180,13 +197,14 @@ AGENTS.snippet.md          the same, as a block for an existing AGENTS.md
   README.md                the Orchestrator's start page: read order, loop, setup checklist
   ORCHESTRATOR.md          the playbook
   rules.md, state.md       your current rules, and what is running now
+  owner.md                 your direction, taste, and when the Orchestrator asks you or decides itself
   roadmap.md               the order of work that has not started yet
   inbox.md                 your ideas in your words, triaged before planning
   models.md                model routing, context limits, token hygiene, overrides
   orch.conf                limits for the checks
   bin/                     orch, usage-report, roadmap-html
   hooks/                   Claude Code hooks, git pre-commit hook, install notes
-  briefs/                  role briefs: coder, planner, reviewer, re-check, researcher, triage, asker, starter, clerk
+  briefs/                  role briefs: coder, planner, reviewer, re-check, researcher, triage, asker, starter, clerk, improver
   plans/, reviews/         plan template, plans, one review file per pull request
   quality/                 criteria, review rules, merge gate, verdict format
   log/, handoffs/          one log file per day, relay notes between sessions

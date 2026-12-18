@@ -21,6 +21,7 @@ Prices are relative (official pricing, 5.5 models, checked 2026-12-08, <https://
 | Asker (owner questions) | Sonnet | low | never |
 | Starter (starts Orchestrators) | Sonnet | low | never |
 | Merge clerk (merge pipeline after review) | Sonnet | medium | never |
+| Improver (daily usage and process check, proposals only) | Opus | medium | never; the script does the counting, the model only judges |
 | Built-in search subagents (Explore and similar) | Sonnet or Haiku | low | never; they must not inherit Opus |
 
 Notes:
@@ -78,5 +79,5 @@ Rules:
 
 ## Measuring
 
-- `bin/usage-report` reads the local Claude Code session logs and prints cost by role, model, context size and session. Run it weekly and at the owner's request; put the headline in the owner summary.
+- `bin/usage-report` reads the local Claude Code session logs (and Codex logs, tokens only) and prints cost and tokens by day, hour, role and session, Orchestrator lifetimes, and merges per hour and cost per merge (`--repos`, from GitHub). `report --compare` adds the previous window and findings; `--json` is the stable form the improver reads. Each API request counts once, also when a transcript exists twice.
 - Log the cost of each archived session when the tools show it.

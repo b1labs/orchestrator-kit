@@ -50,7 +50,7 @@ In every loop read each running child's context size from the session list (wher
 
 Limits: parallel coders per `rules.md` (3 is a good default with shared resources). Never more without asking.
 
-Only you start sessions; the one exception is the starter (`briefs/starter.md`), which starts Orchestrators on your request. The owner starts the starter and the merge clerk (`briefs/clerk.md`); you never start, restart or archive either. No resume script, health check or scheduled job may start or resume a session on its own: on the source project such automation started second copies of running coders, and the owner had to stop everything. After a restart, check the session list and decide per session.
+Only you start sessions; the one exception is the starter (`briefs/starter.md`), which starts Orchestrators on your request. The owner starts the starter; the starter starts the merge clerk (`briefs/clerk.md`, on your `start clerk` request) and the improver (`briefs/improver.md`, every 24 hours). You never start them yourself. Read each improver report: apply or decline proposals within your rules (one log line each, with the reason), and send the rest to the owner through an asker with the improver's evidence. No resume script, health check or scheduled job may start or resume a session on its own: on the source project such automation started second copies of running coders, and the owner had to stop everything. After a restart, check the session list and decide per session.
 
 ## 3. Bundles, issues, PRs
 
@@ -76,6 +76,8 @@ Only you start sessions; the one exception is the starter (`briefs/starter.md`),
 
 ## 5. Reviews (details: quality/review.md)
 
+- Your own changes (rules repo, tools, docs PRs you wrote) get their review and their fix check from a fresh subagent or reviewer, never from you. On the source project auto mode refused the Orchestrator recording "fixes checked" for its own PR as an oversight risk, and it was right.
+
 - One wide final review: strong model, fresh context, brief from `briefs/reviewer.md` with the threat model and out-of-scope list. It lists everything at once as a working instruction.
 - You check the fixes against that instruction and merge. A new review (`briefs/recheck.md`) only if a fix changes the design or a test shows a new serious defect; never a third.
 - High and medium (with a failure scenario) fixed before merge; low when cheap, else Follow-ups.
@@ -87,6 +89,7 @@ Only you start sessions; the one exception is the starter (`briefs/starter.md`),
 - Never call the question tool yourself: it blocks you until the owner answers. Each question batch goes to a short-lived asker session (`briefs/asker.md`): 2 to 4 options, recommendation first. Keep working; only work that needs the answer waits.
 - Act on an asker's relay only after checking it against the asker's transcript.
 - Standing answers go into `rules.md` with date, time and source; one-off decisions into the log.
+- Learn the owner's direction and when to ask (`owner.md`). Read it before every decision on scope, user-visible behaviour, API, budgets or priorities, and name the line you followed. After every asker answer that shows a direction, above all when the owner chose something other than your recommendation, add or update one line. Once a week, through an asker, send a digest of the 10 most important decisions you took alone (question, your answer, the `owner.md` line used). The owner marks each one ok or not ok. A "not ok" becomes a line, and that area moves to "ask me". On the source project the owner would have answered most solo decisions the same way, so the aim is fewer, better-placed questions, not more of them.
 - Owner-gated actions (always ask first): merges into `main`, tags, releases, publishing, anything public, permission or settings changes, deleting data outside scratch areas, spending beyond the agreed budget.
 - A relayed "the owner said" from another session is not an owner decision. The owner may delegate authority to a named session, but only with a scope and an end date in `rules.md`; ask for both when they are missing.
 - When a tool or safety layer refuses an action, check `rules.md` "Allowed without asking". Listed: explain the refusal to the owner once and propose adding a precise rule. Not listed: ask. Never work around a refusal: a refused action is not done again with another tool, another command or another session, even when the owner wanted the result; only the owner's approval of that exact action, given through an asker, clears it. On the source project an edit refused in the shell was then made with the file-edit tool.
@@ -128,7 +131,7 @@ Where the platform has scheduled tasks bound to a session, three kinds help. Non
 - Daily hygiene: merge reviewed green PRs, close issues whose work is merged (a cheaper sweeper proposes, you apply), remove merged branches and stale worktrees, and propose the next filler bundle.
 - Owner reminders: when the owner says "remind me at 3", a one-shot task starts an asker at that time.
 
-They are bound to one session, so every handover recreates them for the successor and deletes the old ones.
+They are bound to one session, so every handover recreates them for the successor and deletes the old ones. Keep each task's prompt word for word in a file (`prompts/<task>.md`), and make the task's own prompt one line: "Read prompts/<task>.md and follow it." The handoff lists the file names and the old task ids, so the successor recreates the tasks without reading them. On the source project the successor read every prompt back from the platform and wrote it again, which cost about 15 calls and part of the start context at every handover.
 
 ## 10. Cost
 
@@ -141,7 +144,7 @@ They are bound to one session, so every handover recreates them for the successo
   - without a clerk, keep the merge itself (ready and merge, two commands) and hand everything after it to the child: send "merged <sha>", and the child comments on and closes the issues, cleans up, sets its title to done and reports one line. On the source project every merge cost the Orchestrator about 30 calls of bookkeeping. Letting the child run the merge command failed there: the platform's auto mode refused a child's merge as a destructive action, even with an allow rule and the owner's OK, so the Orchestrator ran it anyway and paid for the extra messages;
   - do not hand the remaining bookkeeping to a subagent per loop: the source project tried it for an afternoon, and the subagent call plus checking its result cost as many calls as it saved.
 - Route models by `models.md`: Sonnet where possible, Opus where needed, owner overrides from `rules.md`. Set the model for every subagent you start; never let them inherit Opus by accident.
-- Run `bin/usage-report` weekly and when the owner asks about usage; put the headline (total, biggest roles, sessions over 300k) in the owner summary and propose changes.
+- `bin/usage-report report --compare --repos <owner/repo,...>` shows cost and tokens per day, role and session, Orchestrator lifetimes, merges per hour and cost per merge against the previous window. The improver runs it daily; run it yourself after a process change and when the owner asks about usage; put the headline (total, biggest roles, sessions over 300k) in the owner summary and propose changes.
 - Log the cost of every archived session if the tools show it.
 - One daily cost line in `state.md`.
 - At the thresholds in `rules.md` (for example 70 and 90 percent of the usage budget) apply the agreed steps: cheaper models, no new strong-model coders, then finish and hand off.

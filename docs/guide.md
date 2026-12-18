@@ -19,8 +19,9 @@ Everything that must survive lives in files or on GitHub. Context windows are tr
 | Reviewer | by risk, fresh context | one wide review against the quality criteria | editing code, reading the author's conclusions first |
 | Re-check (rare) | cheaper model, fresh context | checks only the fix delta when a fix changed the design | re-reviewing everything |
 | Researcher | cheaper model, read-only | web and hands-on research with sources | editing repos |
-| Starter | cheaper model, started once by the owner | starts every Orchestrator on the lock holder's request, so the chain stays at depth 1 | starting anything on its own, writing files |
-| Merge clerk | cheaper model, started once by the owner in auto mode | full-check queue and lock, verdict check, ready and merge, "merged <sha>" to the coder, log line | deciding what merges, reviewing, editing code, starting sessions |
+| Starter | cheaper model, started once by the owner in auto mode | starts every Orchestrator and merge clerk on the lock holder's request (so the chain stays at depth 1), and the improver once a day | starting anything else, writing files, archiving |
+| Merge clerk | cheaper model, started by the starter (auto mode) | full-check queue and lock, verdict check, ready and merge, "merged <sha>" to the coder, log line | deciding what merges, reviewing, editing code, starting sessions |
+| Improver | strong model, one short run a day, started by the starter | usage and quality against the day before, at most three proposals with evidence | changing anything, messaging children or the owner |
 | Asker | cheaper model, low effort, one per topic | shows the owner the context, asks the question batch, relays the answers verbatim | deciding, interpreting, any other tool |
 
 ## 3. Sessions or subagents

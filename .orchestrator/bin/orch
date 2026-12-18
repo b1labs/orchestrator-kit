@@ -37,7 +37,7 @@ ROADMAP_EVENTS='Started coder|Merged'
 TITLE_PROJECT=''
 TITLE_STYLE=compact
 TITLE_MAX_CHARS=60
-ROOT_ALLOW="README.md ORCHESTRATOR.md rules.md state.md orchestrator.lock ideas.md models.md inbox.md roadmap.md orch.conf .gitignore bin hooks tests log handoffs briefs plans reviews quality lock notes"
+ROOT_ALLOW="README.md ORCHESTRATOR.md rules.md state.md orchestrator.lock ideas.md models.md inbox.md roadmap.md owner.md orch.conf .gitignore bin hooks tests log handoffs briefs plans reviews quality lock notes"
 NOTES_KEEP="README.md red-baseline.md .gitkeep"
 SECTION_MAX_LINES=15
 
@@ -415,7 +415,7 @@ cmd_compact() {
 # One session title format for every role, short enough for a sidebar or a phone:
 #   compact: <role> <name> · <state> · <repo#PR or repo#issue> · <task>
 #   minimal: <name> <state> <repo#PR or repo#issue>   (role and project only in the tags)
-TITLE_ROLES="orch starter clerk coder review plan design exec ask research triage discuss"
+TITLE_ROLES="orch starter clerk improver coder review plan design exec ask research triage discuss"
 TITLE_STATES="start working code check review fix ready merged wait-owner blocked handover idle done"
 
 # Child names (lock holders, session titles) are short lowercase names; the session id lives in
