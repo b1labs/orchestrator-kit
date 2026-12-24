@@ -123,6 +123,23 @@ Platforms may cap how deep a chain of sessions can start children (lineage depth
 
 New session: follow `README.md` (read order, lock, tell children, check state, archive old).
 
+### Around an account switch
+
+When a usage budget runs out, the owner may move the work host to another account. A session resumed under the other account keeps its history, but it gets a new session id and loses the session tools (`create_session` and the like). Tested on 2026-12-24 on a Linux host with Claude Code: only sessions that the host's own `claude remote-control` server started had them. A resumed Orchestrator can finish its turn; it can no longer start children, and a resumed starter can no longer start Orchestrators.
+
+Before the switch (the owner announces it):
+
+1. Do steps 1 to 5 of the handover above. Children push their work and write their own handoff; long runs go on as units outside any session.
+2. Note in the handoff that an account switch follows, and that every session id in it is an old one.
+
+After the switch:
+
+1. The owner starts a fresh starter from the app or the web page in the host's environment (`briefs/starter.md`), and tells it `start <handoff path>`. No current session matches the lock file any more, so here the owner's word replaces the holder check.
+2. The new Orchestrator takes the lock, rewrites the ids in `state.md` from the session list, starts successors for the children from their handoffs, and recreates the scheduled tasks. Whether tasks bound to an old id still fire was not tested: delete them.
+3. It archives the resumed old sessions: the Orchestrator, the starter and the children it replaced. Until it holds the lock, the old Orchestrator starts and merges nothing.
+
+Only the owner switches accounts, each time by their own decision. No session or script does it when a threshold is reached.
+
 ## 9. Scheduled tasks
 
 Where the platform has scheduled tasks bound to a session, three kinds help. None of them starts or resumes a session (section 2).
