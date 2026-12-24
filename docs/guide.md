@@ -190,6 +190,7 @@ Session length costs more than model choice. Every turn re-reads the whole conte
 | A release blocked for hours by a full CI artifact quota | CI minutes and storage count as budget; retention times, cleanup before the quota |
 | The session list cannot be read (9 title formats in 3 days, no state) | one short title format from `orch title` (project in the tags), renamed at every state change |
 | The Orchestrator itself becomes the biggest cost (100 calls an hour, a full context every hour) | log lines in the same command as the action, children's verdict lines instead of full output, no polling loops, calls per hour reported at handover |
+| After a switch to another account, sessions keep their history but cannot start children, and their ids are new | hand over before the switch; the owner starts a fresh starter after it (playbook section 8, "Around an account switch") |
 | The board looks full of work that is nearly done | filler bundles of half-done issues in free slots, a daily hygiene task |
 
 ## 14. Acceptance contracts and lean briefs
