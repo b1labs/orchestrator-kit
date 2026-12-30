@@ -29,7 +29,7 @@ case "$path" in
   *) exit 0 ;;
 esac
 
-findings="$("$ORCH" --dir "$(dirname "$path")" check --brief 2>/dev/null)" || true
+findings="$("$ORCH" --dir "$(dirname "$path")" check --brief --no-git 2>/dev/null)" || true
 [[ -n "$findings" ]] || exit 0
 
 msg="orch check after editing $(basename "$path") (warning only, fix before handover):

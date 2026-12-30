@@ -21,7 +21,7 @@ Everything that must survive lives in files or on GitHub. Context windows are tr
 | Researcher | cheaper model, read-only | web and hands-on research with sources | editing repos |
 | Starter | cheaper model, started once by the owner in auto mode | starts every Orchestrator and merge clerk on the lock holder's request (so the chain stays at depth 1), and the improver once a day | starting anything else, writing files, archiving |
 | Merge clerk | cheaper model, started by the starter (auto mode) | full-check queue and lock, verdict check, ready and merge, "merged <sha>" to the coder, log line | deciding what merges, reviewing, editing code, starting sessions |
-| Improver | strong model, one short run a day, started by the starter | usage and quality against the day before, at most three proposals with evidence | changing anything, messaging children or the owner |
+| Improver | strong model, one short run a day, started by the starter | usage and quality against the day before and the last 7 days, at most three proposals with evidence | changing anything, messaging children or the owner |
 | Asker | cheaper model, low effort, one per topic | shows the owner the context, asks the question batch, relays the answers verbatim | deciding, interpreting, any other tool |
 
 ## 3. Sessions or subagents
@@ -66,7 +66,7 @@ Acceptance before new features: merged work must run in a real environment the w
 
 When:
 
-- at about 300k tokens of context (an absolute number: percent limits mislead on 1M windows; a fresh session starts near 100k), or at a natural break (a merge, the end of a wave, a long wait),
+- at the size `CONTEXT_WARN_K` in `orch.conf` (absolute tokens: percent limits mislead on 1M windows). An earlier break buys little, because every fresh session pays its start of about 100k again. From `CONTEXT_STOP_K` on, the session does nothing but the handover,
 - whenever the session gets confused, repeats itself or forgets rules,
 - never wait until the window is nearly full. Long contexts measurably degrade model quality ("context rot", Chroma 2025).
 
@@ -86,6 +86,8 @@ Lessons from the source project:
 - Two Orchestrators at once happened when an old session was re-prompted after a reset. The lock file prevents it: only the holder dispatches, merges or messages children.
 - A background review job bound to the old session kept it alive. Long jobs must write to files or run in their own session.
 - A cheaper model as Orchestrator was tried for two minutes and stopped by the owner. Coordination needs the strongest model; workers can be cheaper.
+
+The sizes live in one place, `.orchestrator/orch.conf`, and every other text names the key. On the source project the number stood in about a dozen texts, and after each change some of them still held the old one. The value itself is the owner's choice per project and model: measure with `usage-report`, then change it with `orch conf set`.
 
 ## 6. The files
 
@@ -168,7 +170,7 @@ Session length costs more than model choice. Every turn re-reads the whole conte
 | Review rounds without end | one wide review listing everything, threat model in the brief, never a third review |
 | state.md drifts from reality | rewrite it from lock files and the session list |
 | Log times guessed instead of read | take every time from `date` |
-| Coordination files only on one machine | version `.orchestrator/` |
+| Coordination files only on one machine | `.orchestrator/` is its own private repository; `orch check` warns without a remote, and a handover stops |
 | Usage budget exhausted mid-push | daily cost line, agreed thresholds |
 | Agents act ahead of the owner (a tag pushed before agreement) | owner-gated actions list |
 | rules.md grows back into a queue (64 KB in 8 days) | one line per rule, size cap, compaction at every handover, fold stable rules into docs |
@@ -192,6 +194,12 @@ Session length costs more than model choice. Every turn re-reads the whole conte
 | The Orchestrator itself becomes the biggest cost (100 calls an hour, a full context every hour) | log lines in the same command as the action, children's verdict lines instead of full output, no polling loops, calls per hour reported at handover |
 | After a switch to another account, sessions keep their history but cannot start children, and their ids are new | hand over before the switch; the owner starts a fresh starter after it (playbook section 8, "Around an account switch") |
 | The board looks full of work that is nearly done | filler bundles of half-done issues in free slots, a daily hygiene task |
+| Flaky tests are repaired one by one, each after it stopped somebody | the same test twice, or several in a week, is one bundle; no retry, sleep or raised limit as a repair |
+| Full checks turn red on things a fast check finds | the runner refuses to start without a green precheck of the same head |
+| Rules in text do not hold under load | a mechanical guard for every rule that matters; a second break means a guard, not a louder sentence |
+| After a reboot the first session runs without the safety layer and hands that on | check its permission mode before it starts anything |
+| After an outage sessions stay dead and half runs count as results | start successors from the handoffs; a run that was cut off is "not proven" |
+| An independent review record is replaced by the Orchestrator's own note | a record belongs to its reviewer; notes on a later delta get their own file |
 
 ## 14. Acceptance contracts and lean briefs
 
@@ -213,3 +221,43 @@ All checked on 2026-12-08.
 - Cognition, [Multi-agents: what's actually working](https://cognition.com/blog/multi-agents-working) (Apr 2026): one agent writes, others add intelligence; clean-context review loops and manager/child delegation work, unstructured swarms do not.
 - Chroma, [Context rot](https://www.trychroma.com/research/context-rot) (Jul 2025): quality drops as the input grows.
 - Claude Code docs: [costs](https://code.claude.com/docs/en/costs), [prompt caching](https://code.claude.com/docs/en/prompt-caching), [subagents](https://code.claude.com/docs/en/sub-agents), [hooks](https://code.claude.com/docs/en/hooks), [settings](https://code.claude.com/docs/en/settings).
+
+## 16. Moving an existing project
+
+For projects that run the kit inside a product repository. The target is the layout in the [README](../README.md#-ways-to-use-this-kit): a workspace folder with the product clone and `.orchestrator/`, its own private repository, next to each other. Why: plans, costs and owner quotes do not belong in a product repository, a private memory can be committed at once and without PRs, and the product repository stays free of agent files.
+
+Try it on a throwaway project first, then on one real one. Before you start:
+
+- Hand over and stop all sessions. Note open worktrees and unpushed branches.
+- Scan the folder and its history for secrets. The new repository takes the history along.
+- Moving the product clone changes its path. Old Claude sessions belong to the old path, so start fresh from the handoff.
+
+First make the workspace folder and clone the product repositories into it. Then bring the memory over, one of two ways.
+
+**The folder is tracked in a private product repository.** Run this in a second, fresh clone of it:
+
+```bash
+git subtree split --prefix=.orchestrator -b orch-history   # only this folder, with its history
+gh repo create <owner>/<repo>.orchestrator --private --disable-issues --disable-wiki
+git push <url of the new repository> orch-history:main
+git clone <url of the new repository> <workspace>/.orchestrator
+```
+
+Then remove `.orchestrator/` from the product repository in one normal PR. In the same PR remove what the kit added: its rules in `AGENTS.md` (the product's own rules stay) and its hooks in `.claude/settings.json`. `CLAUDE.md` stays as long as `AGENTS.md` does. The old files stay in the history: clean that before the repository ever becomes public.
+
+**The folder is ignored in a public repository.** Move it into the workspace, run `git init -b main` in it, scan it for secrets, create the private repository as above and add it as a remote. The first `orch handover` at the end commits and pushes it. Then remove the kit's rules and the ignore line from the product repository.
+
+**In both cases, clean the git hooks of every existing product clone.** The old `orch setup` pointed them at a folder that is gone now. Git then runs no hooks there and says nothing:
+
+```bash
+git config --get core.hooksPath     # only if it says .orchestrator/hooks:
+git config --unset core.hooksPath
+```
+
+**In both cases, bring the tools up to date.** They still expect the old layout:
+
+1. Take `workspace/`, `bin/`, `hooks/` and `tests/` from the kit. If you changed a tool, merge your changes in. Delete `hooks/claude-settings.example.json`; `workspace/.claude/settings.json` replaces it. Add the line `.DS_Store` to `.orchestrator/.gitignore`.
+2. In `orch.conf`, add the four `CONTEXT_` lines, and `.git` and `workspace` to `ROOT_ALLOW`.
+3. Copy what you wrote for the Orchestrator from the old `AGENTS.md` into `workspace/AGENTS.md`.
+4. Run `orch setup`, `tests/run.sh`, `orch handover` and `orch check`.
+5. The playbook, the briefs and `models.md` still describe the old layout. Give the Orchestrator the README prompt "Check the Orchestrator kit for ideas we do not have yet" for them.

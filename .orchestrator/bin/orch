@@ -13,12 +13,16 @@
 #   orch title <role> <name> --state <state> [--ref <repo#n>] [--pr <n|repo#n>] [--task "<words>"] [--tags]
 #                                              print a checked session title (or with --tags its tags as JSON)
 #   orch clean [--dry-run]                     delete old notes/ entries that nothing references
+#   orch conf [<key>]                          print the context sizes (thousands of tokens), or the bare value of one
+#   orch conf set <key> <number> --reason "<why>" [--dry-run]
+#                                              change one context size in orch.conf and log it (only when the owner asks)
 #   orch handover [--dry-run]                  strict check, then commit and push .orchestrator
-#   orch setup [--dry-run]                     register the git pre-commit hook and the Claude Code hooks (run once)
+#   orch setup [--dry-run]                     register the git pre-commit hook and link the workspace files (run once)
 #
 # Options:
 #   --dir <path>   use another .orchestrator folder (env: ORCH_DIR); default: the folder above bin/
-#   --no-git       skip the git checks (used by handover and the pre-commit hook)
+#   --no-git       skip the git checks and the links (used by handover and the pre-commit hook)
+# `orch check` without --brief also asks GitHub (gh, when installed) whether the remote is public.
 #   --help         this text; also `orch <command> --help`
 # Limits come from orch.conf in the .orchestrator folder (see the defaults below).
 # Exit codes: 0 ok, 1 failed or blocked, 2 usage error.
@@ -37,9 +41,16 @@ ROADMAP_EVENTS='Started coder|Merged'
 TITLE_PROJECT=''
 TITLE_STYLE=compact
 TITLE_MAX_CHARS=60
-ROOT_ALLOW="README.md ORCHESTRATOR.md rules.md state.md orchestrator.lock ideas.md models.md inbox.md roadmap.md owner.md orch.conf .gitignore bin hooks tests log handoffs briefs plans reviews quality lock notes"
-NOTES_KEEP="README.md red-baseline.md .gitkeep"
+CONTEXT_WARN_K=330
+CONTEXT_STOP_K=380
+# shellcheck disable=SC2034 # read by name (CONTEXT_KEYS)
+CONTEXT_HELPER_K=200 CONTEXT_START_K=100
+ROOT_ALLOW="README.md ORCHESTRATOR.md rules.md state.md orchestrator.lock ideas.md models.md inbox.md roadmap.md owner.md orch.conf .git .gitignore bin hooks tests log handoffs briefs plans reviews quality lock notes workspace"
+# Originals live in workspace/, `orch setup` links them into the folder around .orchestrator.
+WORKSPACE_FILES="AGENTS.md CLAUDE.md .claude/settings.json"
+NOTES_KEEP="README.md red-baseline.md flaky-tests.md .gitkeep"
 SECTION_MAX_LINES=15
+CONTEXT_KEYS="CONTEXT_WARN_K CONTEXT_STOP_K CONTEXT_HELPER_K CONTEXT_START_K"
 
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 DIR="${ORCH_DIR:-$(cd "$(dirname "$SELF")/.." && pwd)}"
@@ -195,15 +206,94 @@ check_root() {
       n=$((n + 1))
       ((n <= 5)) && bad+=("$e")
     fi
-  done < <(find "$DIR" -mindepth 1 -maxdepth 1 | sed 's#.*/##' | sort)
+  done < <(find "$DIR" -mindepth 1 -maxdepth 1 ! -name .DS_Store | sed 's#.*/##' | sort)
   ((n > 0)) && add WARN "$n unexpected top-level entr(ies) (first: ${bad[*]}): move to notes/<topic>/ or briefs/<date>/"
   return 0
 }
 
+# Prints what is wrong with the context sizes now in effect; empty when they are fine.
+context_problem() {
+  local k
+  for k in $CONTEXT_KEYS; do
+    [[ "${!k}" =~ ^[1-9][0-9]{0,3}$ ]] || {
+      echo "$k is '${!k}': want a whole number from 1 to 9999 (thousands of tokens)"
+      return 0
+    }
+  done
+  ((CONTEXT_WARN_K < CONTEXT_STOP_K)) ||
+    echo "CONTEXT_WARN_K ($CONTEXT_WARN_K) must be below CONTEXT_STOP_K ($CONTEXT_STOP_K)"
+}
+
+check_conf() {
+  local p
+  p="$(context_problem)"
+  [[ -z "$p" ]] || add WARN "orch.conf: $p"
+}
+
 in_git() { git -C "$DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; }
 
-check_git() {
+# Root of the repository a folder belongs to, resolved; empty when there is none.
+repo_top() {
+  local t
+  t="$(git -C "$1" rev-parse --show-toplevel 2>/dev/null)" || return 0
+  (cd "$t" && pwd -P)
+}
+
+# Link text for a workspace file, relative to where the link lies (.claude/x needs one level up).
+link_target() {
+  local up=""
+  [[ "$1" != */* ]] || up="../"
+  printf '%s%s/workspace/%s' "$up" "$(basename "$DIR")" "$1"
+}
+
+check_links() {
+  local f ws
+  ws="$(dirname "$DIR")"
+  for f in $WORKSPACE_FILES; do
+    [[ "$ws/$f" -ef "$DIR/workspace/$f" ]] || add WARN "$f in $ws is not linked to workspace/$f: run orch setup"
+  done
+  return 0
+}
+
+# Prints a problem with the backup remotes: none, or one that everyone can read. Looks at every push URL of every
+# remote, because a push may go to another one than the first. Asks GitHub only when gh is there; an unknown answer
+# (offline, another host, not logged in, an ssh host alias) is no problem here.
+remote_problem() {
   in_git || return 0
+  local remotes remote url
+  remotes="$(git -C "$DIR" remote)"
+  if [[ -z "$remotes" ]]; then
+    echo ".orchestrator has no git remote: nothing is backed up"
+    return 0
+  fi
+  command -v gh >/dev/null 2>&1 || return 0
+  while IFS= read -r remote; do
+    while IFS= read -r url; do
+      if [[ "$(GH_PROMPT_DISABLED=1 gh repo view "$url" --json visibility --jq .visibility 2>/dev/null </dev/null)" == PUBLIC ]]; then
+        # Without user:token@, which a URL may carry.
+        [[ ! "$url" =~ ^([a-z+]+://)[^/@]*@(.*)$ ]] || url="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
+        echo "the remote $remote ($url) is PUBLIC: make it private before the next push"
+        return 0
+      fi
+    done < <(git -C "$DIR" remote get-url --push --all "$remote")
+  done <<<"$remotes"
+  return 0
+}
+
+check_git() { # check_git [<brief: 0|1>]: brief skips the question to GitHub, it runs at every session start
+  if ! in_git; then
+    add WARN ".orchestrator is not in a git repository: nothing is backed up"
+    return 0
+  fi
+  local p top
+  top="$(repo_top "$DIR")"
+  [[ "$top" == "$DIR" ]] || add WARN ".orchestrator is part of the repository $top: give it its own private repository"
+  if ((${1:-0})); then
+    [[ -n "$(git -C "$DIR" remote)" ]] || add WARN ".orchestrator has no git remote: nothing is backed up"
+  else
+    p="$(remote_problem)"
+    [[ -z "$p" ]] || add WARN "$p"
+  fi
   local dirty last now age
   dirty=$(($(git -C "$DIR" status --porcelain -- . | wc -l)))
   ((dirty > 0)) && add WARN "$dirty uncommitted change(s) in .orchestrator: commit and push"
@@ -301,13 +391,17 @@ check_roadmap() {
   return 0
 }
 
-# Fills FINDINGS. $1 = "git" or "nogit".
+# Fills FINDINGS. $1 = "git" or "nogit", $2 = 1 for the brief form.
 run_checks() {
   FINDINGS=()
   check_sizes
   check_rules_lines
   check_root
-  [[ "${1:-git}" == git ]] && check_git
+  check_conf
+  if [[ "${1:-git}" == git ]]; then
+    check_git "${2:-0}"
+    check_links
+  fi
   check_locks
   check_inbox
   check_roadmap
@@ -328,7 +422,7 @@ cmd_check() {
       *) usage_error "check: unknown option '$a'" ;;
     esac
   done
-  run_checks "$git"
+  run_checks "$git" "$brief"
   local f warns=0 shown=0 max=6
   # ${a[@]+"${a[@]}"}: bash 3.2 (macOS) treats an empty array as unbound under set -u.
   for f in ${FINDINGS[@]+"${FINDINGS[@]}"}; do [[ "$f" == WARN* ]] && warns=$((warns + 1)); done
@@ -371,6 +465,83 @@ cmd_status() {
   else
     echo "roadmap: no roadmap"
   fi
+}
+
+# ---- conf ----
+cmd_conf() {
+  local set=0 key="" value="" reason="" dry=0 k
+  if [[ "${1:-}" == set ]]; then
+    set=1
+    shift
+  fi
+  while (($#)); do
+    case "$1" in
+      --help)
+        cmd_usage conf
+        return 0
+        ;;
+      --reason)
+        [[ $# -ge 2 ]] || usage_error "conf: --reason needs a value"
+        reason="$2"
+        shift
+        ;;
+      --dry-run) dry=1 ;;
+      -*) usage_error "conf: unknown option '$1'" ;;
+      *)
+        if [[ -z "$key" ]]; then
+          key="$1"
+        elif ((set)) && [[ -z "$value" ]]; then
+          value="$1"
+        else
+          usage_error "conf: unexpected argument '$1'"
+        fi
+        ;;
+    esac
+    shift
+  done
+  [[ -z "$key" ]] || in_list "$key" "$CONTEXT_KEYS" || die "unknown key '$key' (keys: $CONTEXT_KEYS)"
+  if ((!set)); then
+    [[ -z "$reason" && $dry -eq 0 ]] || usage_error 'conf: --reason and --dry-run belong to "conf set"'
+    if [[ -n "$key" ]]; then
+      echo "${!key}"
+    else
+      for k in $CONTEXT_KEYS; do echo "$k=${!k}"; done
+    fi
+    return 0
+  fi
+
+  [[ -n "$key" && -n "$value" && -n "$reason" ]] || usage_error 'conf set needs <key> <number> --reason "<why>"'
+  [[ "$reason" != *$'\n'* ]] || usage_error 'conf set: the reason must be one line'
+  local old="${!key}" problem f="$DIR/orch.conf" tmp
+  printf -v "$key" '%s' "$value"
+  problem="$(context_problem)"
+  [[ -z "$problem" ]] || die "not changed: $problem"
+  if ((dry)); then
+    echo "would set $key: $old -> $value"
+    return 0
+  fi
+  # Write to the file behind a link, and never start a copy that cannot be written (it would stay behind).
+  [[ ! -L "$f" ]] || f="$(readlink -f "$f")"
+  [[ ! -e "$f" || -w "$f" ]] || die "not changed: $f is read-only"
+  # One key per line, or a rewrite of the line would drop the other key.
+  if [[ -f "$f" ]] && grep -qE '^[^#]*CONTEXT_[A-Z_]+=.*[[:space:];]CONTEXT_[A-Z_]+=|^([[:space:]]+|export[[:space:]].*)CONTEXT_[A-Z_]+=' "$f"; then
+    die "not changed: orch.conf needs each CONTEXT_ key on its own line, at the start of the line"
+  fi
+  # Write a copy and move it into place: other sessions read this file on every call.
+  tmp="$(mktemp "$f.XXXXXX")"
+  if [[ -f "$f" ]]; then cp -p "$f" "$tmp"; else chmod 644 "$tmp"; fi
+  # Keeps the comment behind the value. A key that is missing or stands there twice ends up there once.
+  { [[ ! -f "$f" ]] || cat "$f"; } | awk -v k="$key" -v v="$value" '
+    index($0, k "=") == 1 {
+      if (!done) { c = match($0, /[ \t]+#.*/) ? substr($0, RSTART) : ""; print k "=" v c; done = 1 }
+      next
+    }
+    { print }
+    END { if (!done) print k "=" v }
+  ' >"$tmp"
+  mv "$tmp" "$f"
+  log_line "Config $key $old -> $value: $reason"
+  echo "$key: $old -> $value"
 }
 
 # ---- compact ----
@@ -686,9 +857,13 @@ cmd_handover() {
   fi
   [[ -n "$out" ]] && echo "$out"
   if ! in_git; then
-    echo "handover: .orchestrator is not in a git repo; nothing to commit or push"
-    return 0
+    blocked ".orchestrator is not in a git repository, so nothing is backed up"
   fi
+  # Before the commit: the memory must never reach a product repository or a public one.
+  out="$(repo_top "$DIR")"
+  [[ "$out" == "$DIR" ]] || blocked ".orchestrator is part of the repository $out: give it its own private repository"
+  out="$(remote_problem)"
+  [[ -z "$out" ]] || blocked "$out"
   stamp="$(date '+%Y-%m-%d %H:%M')"
   local msg="chore(orch): handover $stamp" branch
   branch="$(git -C "$DIR" symbolic-ref --short -q HEAD)" || blocked "detached HEAD, cannot push"
@@ -738,50 +913,68 @@ cmd_setup() {
       *) usage_error "setup: unknown option '$a'" ;;
     esac
   done
-  local ws top want cur settings
-  ws="$(dirname "$DIR")"
+  local top want cur here
+  # The links go into the folder around .orchestrator, so it must really lie there.
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  [[ ! -L "$here" ]] || die "$here is a link: clone the repository into the workspace folder itself"
+  top="$(repo_top "$DIR")"
+  # Links or a hooks path in a product repository would change files the kit must not touch.
+  [[ -z "$top" || "$top" == "$DIR" ]] ||
+    die "$DIR is part of the repository $top: give it its own private repository in a folder around the product repository"
   if ((dry)); then echo "would run: chmod +x bin/* hooks/*.sh hooks/pre-commit"; else
     chmod +x "$DIR"/bin/* "$DIR"/hooks/*.sh "$DIR/hooks/pre-commit"
   fi
 
   # Git: point core.hooksPath at the kit's hooks so the pre-commit hook is versioned with the repo.
-  if top="$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null)"; then
-    # DIR is resolved (pwd -P) and inside the repo, so stripping the prefix gives the relative path.
-    # realpath --relative-to is GNU only.
-    want="${DIR#"$top"}"
-    want="${want#/}"
-    want="${want:+$want/}hooks"
-    cur="$(git -C "$top" config --get core.hooksPath || true)"
+  if [[ -n "$top" ]]; then
+    want=hooks
+    cur="$(git -C "$DIR" config --get core.hooksPath || true)"
     if [[ "$cur" == "$want" ]]; then
       echo "ok   git pre-commit hook already registered ($want)"
     elif [[ -n "$cur" ]]; then
       echo "WARN core.hooksPath is '$cur'; not changed. Call $want/pre-commit from your own pre-commit hook."
-    elif find "$top/.git/hooks" -maxdepth 1 -type f ! -name '*.sample' 2>/dev/null | grep -q .; then
-      echo "WARN $top/.git/hooks has own hooks; not changed. Call $want/pre-commit from your pre-commit hook."
+    elif find "$DIR/.git/hooks" -maxdepth 1 -type f ! -name '*.sample' 2>/dev/null | grep -q .; then
+      echo "WARN $DIR/.git/hooks has own hooks; not changed. Call $want/pre-commit from your pre-commit hook."
     elif ((dry)); then
-      echo "would run: git config core.hooksPath $want (in $top)"
+      echo "would run: git config core.hooksPath $want (in $DIR)"
     else
-      git -C "$top" config core.hooksPath "$want"
+      git -C "$DIR" config core.hooksPath "$want"
       echo "ok   git pre-commit hook registered (core.hooksPath=$want)"
     fi
   else
-    echo "INFO .orchestrator is not in a git repository; no git hook registered"
+    echo "WARN .orchestrator is not a git repository yet: run 'git init' in it, then orch setup again"
   fi
 
-  # Claude Code: hooks live in the shared project settings next to .orchestrator.
-  settings="$ws/.claude/settings.json"
-  if [[ ! -f "$settings" ]]; then
-    if ((dry)); then echo "would create: $settings from hooks/claude-settings.example.json"; else
-      mkdir -p "$ws/.claude"
-      cp "$DIR/hooks/claude-settings.example.json" "$settings"
-      echo "ok   created $settings (session start and post-edit hooks)"
-    fi
-  elif grep -q 'orch status' "$settings" && grep -q 'post-edit.sh' "$settings"; then
-    echo "ok   Claude Code hooks present in $settings"
-  else
-    echo "WARN $settings exists without the kit hooks: merge the \"hooks\" block of hooks/claude-settings.example.json into it"
-  fi
+  setup_links "$dry"
+  local p
+  p="$(remote_problem)"
+  [[ -z "$p" ]] || echo "WARN $p"
   return 0
+}
+
+# Links the workspace files (AGENTS.md, CLAUDE.md, Claude Code settings) to their originals in workspace/.
+setup_links() { # setup_links <dry: 0|1>
+  local ws f path want top
+  ws="$(dirname "$DIR")"
+  top="$(repo_top "$ws")"
+  [[ -z "$top" ]] || echo "WARN the workspace folder $ws lies in the repository $top: keep the links below out of it"
+  for f in $WORKSPACE_FILES; do
+    path="$ws/$f"
+    want="$(link_target "$f")"
+    if [[ -L "$(dirname "$path")" ]]; then
+      echo "WARN $(dirname "$path") is a link to another folder; $f not linked. Make it a real folder, run orch setup again."
+    elif [[ "$(readlink "$path" 2>/dev/null)" == "$want" ]]; then
+      echo "ok   link $f present"
+    elif [[ -e "$path" || -L "$path" ]]; then
+      echo "WARN $path exists and is not the kit's link; not changed. Merge it into workspace/$f, remove it, run orch setup again."
+    elif ((dry)); then
+      echo "would link: $path -> $want"
+    else
+      mkdir -p "$(dirname "$path")"
+      ln -s "$want" "$path"
+      echo "ok   linked $f -> $want"
+    fi
+  done
 }
 
 # ---- main ----
@@ -816,6 +1009,7 @@ main() {
     log) cmd_log "$@" ;;
     lock) cmd_lock "$@" ;;
     title) cmd_title "$@" ;;
+    conf) cmd_conf "$@" ;;
     clean) cmd_clean "$@" ;;
     handover) cmd_handover "$@" ;;
     setup) cmd_setup "$@" ;;
