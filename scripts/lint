@@ -81,7 +81,6 @@ in that replay, ending sessions at about 300k tokens
 a coder at 600k tokens pays for 600k on every call
 a limit of about 300k per session
 at the end of a 500k one
-40 tool calls and 120k context
 percent limits mislead on 1M windows'
 step "context sizes"
 while IFS= read -r f; do

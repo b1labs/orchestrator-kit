@@ -25,6 +25,7 @@ Rules:
 
 - The starter is not a watchdog. It starts only on a request from the lock holder or the owner, and the improver on its own 24-hour schedule. It never restarts a dead session, never archives, never writes files.
 - Sessions the starter starts run in its permission mode. Tested on the source project on 2026-12-17: a session the starter started without a permission mode argument ran in auto mode, at depth 1. So the starter should run in auto mode, and the clerk and the improver need no manual mode switch. A one-shot send_later from the starter needed no approval in auto mode; a recurring scheduled task was not tested, so the starter renews its one-shot at every run.
+- After a reboot the owner checks the mode of the first session before it starts others: every session the starter starts inherits a wrong one (ORCHESTRATOR.md, "After an outage or a reboot").
 - It reads only `orchestrator.lock` and the one handoff named in the request. The message can only name a path; the new session's prompt comes from this brief.
 - Both checks hold in test mode too: for a pilot, the Orchestrator writes a two-line test handoff with its own id in "From:" and deletes it afterwards.
 - The owner starts it from the app or the web page, in the host's environment (`claude remote-control`). A session resumed under another account has no `create_session` (tested on 2026-12-24). A session started by hand in a terminal was not tested: ask it for its tools first.

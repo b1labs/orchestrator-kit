@@ -152,7 +152,8 @@ mkdir -p "$F/notes"
 echo "old" >"$F/notes/old-unref.md"
 echo "old" >"$F/notes/old-ref.md"
 touch "$F/notes/red-baseline.md"
-touch -t 202001010000 "$F/notes/old-unref.md" "$F/notes/old-ref.md" "$F/notes/red-baseline.md" "$F/notes/README.md"
+echo "x" >"$F/notes/flaky-tests.md"
+touch -t 202001010000 "$F/notes/flaky-tests.md" "$F/notes/old-unref.md" "$F/notes/old-ref.md" "$F/notes/red-baseline.md" "$F/notes/README.md"
 echo "- see notes/old-ref.md" >>"$F/state.md"
 mkdir -p "$F/notes/active-child" "$F/notes/stale-child"
 echo "new" >"$F/notes/active-child/today.md"
@@ -164,6 +165,7 @@ has "lists folder with only old content" "would delete: notes/stale-child"
 has "lists old unreferenced" "would delete: notes/old-unref.md"
 hasnt "does not list referenced" "would delete: notes/old-ref.md"
 hasnt "does not list red-baseline" "red-baseline"
+hasnt "does not list flaky-tests" "flaky-tests"
 if [[ -e "$F/notes/old-unref.md" ]]; then ok "dry-run deleted nothing"; else bad "dry-run deleted nothing"; fi
 expect "clean deletes" 0 "$O" clean
 if [[ ! -e "$F/notes/old-unref.md" && -e "$F/notes/old-ref.md" && -e "$F/notes/red-baseline.md" && -e "$F/notes/README.md" ]]; then

@@ -42,6 +42,7 @@ A session does not start empty. System prompt, tools and CLAUDE.md come to about
 | Orchestrator | `CONTEXT_WARN_K`; from `CONTEXT_STOP_K` on only the handover steps. Start target: `CONTEXT_START_K` |
 | Coder, executor | `CONTEXT_WARN_K`, at the next step; one PR per session, the session ends at merge |
 | Starter, merge clerk | `CONTEXT_HELPER_K` |
+| Improver | ends with its report, at the latest at `CONTEXT_HELPER_K` |
 | Reviewer, planner, analyst | one result per session; no second task |
 
 On the source project coders ran to 650k to 960k. A replay of their real token logs, with a 100k start for every fresh session and the handover cost included, showed savings of about 18 to 19 percent for limits between 250k and 300k, and less above that (14 percent at 400k). Lower limits do not save more, because each handover pays the start again. That replay used older models. Measure again with `usage-report` before you ask the owner for another value.

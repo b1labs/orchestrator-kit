@@ -33,6 +33,11 @@ Not checked: <what was left out>
 A MED without a concrete failure scenario counts as LOW. A quality row `bad` blocks like a HIGH; `could be better` goes to Follow-ups.
 Out-of-scope cases (beyond the threat model) are notes, not findings.
 
+## The record
+
+- A review record belongs to its reviewer and to the head they read. Nobody overwrites it, also not with a note about a later delta: that goes into a file of its own (`pr-<repo><n>-delta-<sha>.md`) that names the first record. On the source project the Orchestrator's own delta note replaced an independent security review. If the project builds a tool that writes verdicts, the tool refuses to replace a record of another reviewer.
+- "Changes required" is cleared by a check of the fixes against the instruction, never by a new record in its place.
+
 ## After the review
 
 - The Orchestrator checks the fixes against the instruction itself and merges. No second review.

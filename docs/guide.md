@@ -21,7 +21,7 @@ Everything that must survive lives in files or on GitHub. Context windows are tr
 | Researcher | cheaper model, read-only | web and hands-on research with sources | editing repos |
 | Starter | cheaper model, started once by the owner in auto mode | starts every Orchestrator and merge clerk on the lock holder's request (so the chain stays at depth 1), and the improver once a day | starting anything else, writing files, archiving |
 | Merge clerk | cheaper model, started by the starter (auto mode) | full-check queue and lock, verdict check, ready and merge, "merged <sha>" to the coder, log line | deciding what merges, reviewing, editing code, starting sessions |
-| Improver | strong model, one short run a day, started by the starter | usage and quality against the day before, at most three proposals with evidence | changing anything, messaging children or the owner |
+| Improver | strong model, one short run a day, started by the starter | usage and quality against the day before and the last 7 days, at most three proposals with evidence | changing anything, messaging children or the owner |
 | Asker | cheaper model, low effort, one per topic | shows the owner the context, asks the question batch, relays the answers verbatim | deciding, interpreting, any other tool |
 
 ## 3. Sessions or subagents
@@ -194,6 +194,12 @@ Session length costs more than model choice. Every turn re-reads the whole conte
 | The Orchestrator itself becomes the biggest cost (100 calls an hour, a full context every hour) | log lines in the same command as the action, children's verdict lines instead of full output, no polling loops, calls per hour reported at handover |
 | After a switch to another account, sessions keep their history but cannot start children, and their ids are new | hand over before the switch; the owner starts a fresh starter after it (playbook section 8, "Around an account switch") |
 | The board looks full of work that is nearly done | filler bundles of half-done issues in free slots, a daily hygiene task |
+| Flaky tests are repaired one by one, each after it stopped somebody | the same test twice, or several in a week, is one bundle; no retry, sleep or raised limit as a repair |
+| Full checks turn red on things a fast check finds | the runner refuses to start without a green precheck of the same head |
+| Rules in text do not hold under load | a mechanical guard for every rule that matters; a second break means a guard, not a louder sentence |
+| After a reboot the first session runs without the safety layer and hands that on | check its permission mode before it starts anything |
+| After an outage sessions stay dead and half runs count as results | start successors from the handoffs; a run that was cut off is "not proven" |
+| An independent review record is replaced by the Orchestrator's own note | a record belongs to its reviewer; notes on a later delta get their own file |
 
 ## 14. Acceptance contracts and lean briefs
 

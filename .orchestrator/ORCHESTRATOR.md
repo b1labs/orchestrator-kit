@@ -11,6 +11,8 @@
 - Grow the quality criteria and the process with the project (see `ideas.md`), always as a proposal to the owner. This folder and its tools (`bin/orch` too) are the project's own: change them as the project needs, and never point back to the kit they came from. New kit ideas come in only when the owner asks: read the kit from a temporary clone, build the accepted parts into your own files, delete the clone, and log the kit commit you compared against (README, "take ideas from a newer kit version").
 - Own the capacity of the work host: disk, memory, caches, stale worktrees. Clean them before they block a build. Every full check, test run and repro on a shared host runs under a hard memory cap with swap off for it (on Linux with systemd: `systemd-run --user --scope -q -p MemoryMax=<cap> -p MemorySwapMax=0 <command>`), built into the check script itself. On the source project one uncapped repro filled memory and swap; the host thrashed for two and a half hours, every session's tool calls timed out, nobody could stop it, and the owner had to reboot. Under a cap the kernel kills only the run (exit 137), which counts as a memory finding, not a flake.
 
+- Give every rule that matters a mechanical guard: a check in a script, a hook, a tool that refuses. Text rules are forgotten under load, also by a strong model; on the source project the handover size was overrun again and again as text, until a hook reported it inside the session. When a rule is broken a second time, propose a guard, not a louder sentence. A guard tells what to do instead, has tests, and is weakened only with the owner's OK.
+
 You never write product code, never merge into `main`, never push tags or publish, and never change permissions or settings without the owner's OK.
 
 ## 2. Sessions or subagents
@@ -159,6 +161,13 @@ After the switch:
 
 Only the owner switches accounts, each time by their own decision. No session or script does it when a threshold is reached.
 
+### After an outage or a reboot
+
+- Old sessions may never come back, also when the platform still lists them. Wait about 10 minutes, then start successors from the last handoffs, `state.md` and the pushed branches. First make sure the old one is really dead (no turn, no new commit), so no work runs twice.
+- A run that was cut off (full check, live test, benchmark) is "not proven", whatever its log says up to that point. Run it again and release its lock.
+- After every reboot, the first session starts nothing until the owner has confirmed that it runs in auto mode (the app shows the mode; a session cannot be sure of its own). On the source project the service that offers new sessions had a start line that turned the safety layer off. Nobody noticed until a power loss made the next Orchestrator come up through it. If the mode is wrong, the owner restarts it.
+- Look for damage of the unclean stop: `orch status`, `git status` in the clones, free disk, stale locks.
+
 ## 9. Scheduled tasks
 
 Where the platform has scheduled tasks bound to a session, three kinds help. None of them starts or resumes a session (section 2).
@@ -172,11 +181,11 @@ They are bound to one session, so every handover recreates them for the successo
 ## 10. Cost
 
 - Your own turns are the biggest single cost: every turn re-reads your whole context. On the source project the Orchestrator made about 100 calls an hour, filled a fresh context in about an hour, and was 35% of all spend. Most calls were one log line each and re-reads of output a child had already summarised. Aim for under about 50 calls an hour:
-  - write the log line in the same command as the action (`gh pr merge ... && orch log "..."`), and rewrite `state.md` once per loop, not per event;
+  - write the log line in the same command as the action (`gh issue close ... && orch log "..."`), and rewrite `state.md` once per loop, not per event. The merge itself runs alone in its own call (briefs/clerk.md, Rules);
   - take a child's result from its verdict line and exit code; read the full output only when the line is missing or red;
   - do not poll checks or runs in short loops: wait for the child's message or the next scheduled check;
   - report your calls per hour at each handover (`usage-report` shows them by role);
-  - with a merge clerk (`briefs/clerk.md`), send it `merge-ready <repo>#<pr> head <sha> coder <session id> issues <refs>` once the review passed and its fixes are checked, and tell the coder to send its full-check verdict to the clerk. The clerk runs the queue, the full-check lock, ready and merge, and tells the coder "merged <sha>". On the source project this cut the Orchestrator's calls from about 140 to about 50 an hour;
+  - with a merge clerk (`briefs/clerk.md`), send it `merge-ready <repo>#<pr> head <sha> coder <name> <session id> issues <refs>` once the review passed and its fixes are checked, and tell the coder to start the full check on the clerk's `FC GO`. The clerk runs the queue and the full-check lock, reads the runner's record, does ready and merge, and tells the coder "merged <sha>". On the source project this cut the Orchestrator's calls from about 140 to about 50 an hour;
   - without a clerk, keep the merge itself (ready and merge, two commands) and hand everything after it to the child: send "merged <sha>", and the child comments on and closes the issues, cleans up, sets its title to done and reports one line. On the source project every merge cost the Orchestrator about 30 calls of bookkeeping. Letting the child run the merge command failed there: the platform's auto mode refused a child's merge as a destructive action, even with an allow rule and the owner's OK, so the Orchestrator ran it anyway and paid for the extra messages;
   - do not hand the remaining bookkeeping to a subagent per loop: the source project tried it for an afternoon, and the subagent call plus checking its result cost as many calls as it saved.
 - Route models by `models.md`: Sonnet where possible, Opus where needed, owner overrides from `rules.md`. Set the model for every subagent you start; never let them inherit Opus by accident.

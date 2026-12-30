@@ -55,7 +55,7 @@ Work stops in three places until someone decides: your answers to the plan quest
 | 🔎 Researcher, triage | cheaper | web, docs and code research with sources |
 | 🔁 Starter | cheaper | started once by you; starts every Orchestrator, so the handover chain never hits the platform's depth limit |
 | 📦 Merge clerk | cheaper | started by the starter; runs the full-check queue and the merge after review, so the Orchestrator's context lasts longer |
-| 📈 Improver | strongest, short | started by the starter every 24 hours; compares usage and quality with the day before and proposes at most three changes |
+| 📈 Improver | strongest, short | started by the starter every 24 hours; compares usage and quality with the day before and the last 7 days, and proposes at most three changes |
 | 💬 Asker | cheaper | asks you a question batch in its own session and relays your answers, so the Orchestrator never waits |
 
 Sonnet where possible, Opus where needed. Your rules override any of this at any time, also just for a few days. Details in [`models.md`](.orchestrator/models.md).
@@ -74,7 +74,7 @@ You start the first Orchestrator yourself for the setup, and the starter right a
 
 How the Orchestrator learns you: `owner.md` holds your direction, your taste and two lists, "ask me" and "decide yourself". Every answer you give through an asker can add a line, and once a week you mark its most important solo decisions ok or not ok. So it asks less where you always agree and more where you often decide differently.
 
-How the process improves itself: the improver compares the last 24 hours with the 24 hours before (`usage-report report --compare`), looks for causes in the log, and proposes at most three changes with evidence. The Orchestrator applies or declines the ones within its rules and logs why; the rest come to you through an asker. The next run checks whether the changes moved the numbers, so what did not help is undone. Nobody but you changes your rules.
+How the process improves itself: the improver compares the last 24 hours with the 24 hours before (`usage-report report --compare`) and with the last 7 days, looks for patterns and causes in the log, and proposes at most three changes with evidence. The Orchestrator applies or declines the ones within its rules and logs why; the rest come to you through an asker. The next run checks whether the changes moved the numbers, so what did not help is undone. Nobody but you changes your rules.
 
 ## 📂 Ways to use this kit
 
