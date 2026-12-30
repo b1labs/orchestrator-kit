@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# lint: static checks for the kit repository (shell, Python, Markdown, JSON) plus the test suite.
+# lint: static checks for the kit repository (shell, Python, Markdown, JSON, context sizes) plus the test suite.
 #
 # Usage:
 #   scripts/lint [--fix] [--no-tests]
@@ -64,6 +64,41 @@ if need markdownlint-cli2; then
   if ((FIX)); then markdownlint-cli2 --fix "**/*.md" >/dev/null 2>&1 || true; fi
   markdownlint-cli2 "**/*.md" || fail=1
 fi
+
+# Handover sizes live in orch.conf; texts name the key. Every other size from 100k up must be a measured fact or
+# a fixed budget that stands here word for word, so a new number in a text is a conscious decision.
+KNOWN_SIZES='fresh session starts near 100k
+a fresh one starts near 100k
+start of about 100k again
+works from about 100k
+with a 100k start for every
+50 percent of a 1M window is 500k tokens
+reached 381k and 16 USD
+starts reached 115k
+ran to 650k to 960k
+limits between 250k and 300k, and less above that (14 percent at 400k)
+in that replay, ending sessions at about 300k tokens
+a coder at 600k tokens pays for 600k on every call
+a limit of about 300k per session
+at the end of a 500k one
+percent limits mislead on 1M windows'
+step "context sizes"
+while IFS= read -r f; do
+  KNOWN="$KNOWN_SIZES" awk '
+    BEGIN { n = split(ENVIRON["KNOWN"], known, "\n") }
+    {
+      line = $0
+      for (i = 1; i <= n; i++)
+        while ((p = index(line, known[i])) > 0)
+          line = substr(line, 1, p - 1) substr(line, p + length(known[i]))
+      if (line ~ /(^|[^0-9.,])([1-9][0-9][0-9]+|[1-9][0-9]*,[0-9][0-9][0-9])( ?[kK]([^A-Za-z0-9]|$)| thousand|[,._]?000 tokens)|[0-9] ?M (tokens|context|window)/) {
+        print FILENAME ":" FNR ": context size in a text: name the orch.conf key, or add a measured fact to KNOWN_SIZES" | "cat 1>&2"
+        bad = 1
+      }
+    }
+    END { exit bad }
+  ' "$f" || fail=1
+done < <(find . -name '*.md' -not -path './.git/*' | sort)
 
 step "json"
 while IFS= read -r f; do

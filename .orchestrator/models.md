@@ -35,15 +35,17 @@ Notes:
 
 Percent limits mislead on large windows: 50 percent of a 1M window is 500k tokens per turn.
 
-A session does not start empty. System prompt, tools and CLAUDE.md come to about 60k tokens before the first word; reading the brief, rules, handoff and docs adds another 30 to 40k. So a fresh session works from about 100k. The limit is that start plus about 200k of working room:
+A session does not start empty. System prompt, tools and CLAUDE.md come to about 60k tokens before the first word; reading the brief, rules, handoff and docs adds another 30 to 40k. So a fresh session works from about 100k. The sizes are keys in `orch.conf`, in thousands of tokens; `orch conf` prints them (ORCHESTRATOR.md, Handover):
 
 | Session | Hand over or end at |
 |---|---|
-| Orchestrator | about 300k, or at a natural break |
-| Coder, executor | about 250k, at the next step (300k was overrun by up to a third); one PR per session, the session ends at merge |
+| Orchestrator | `CONTEXT_WARN_K`; from `CONTEXT_STOP_K` on only the handover steps. Start target: `CONTEXT_START_K` |
+| Coder, executor | `CONTEXT_WARN_K`, at the next step; one PR per session, the session ends at merge |
+| Starter, merge clerk | `CONTEXT_HELPER_K` |
+| Improver | ends with its report, at the latest at `CONTEXT_HELPER_K` |
 | Reviewer, planner, analyst | one result per session; no second task |
 
-On the source project coders ran to 650k to 960k. A replay of their real token logs, with a 100k start for every fresh session and the handover cost included, showed savings of about 18 to 19 percent for limits between 250k and 300k, and less above that (14 percent at 400k). Lower limits do not save more, because each handover pays the start again.
+On the source project coders ran to 650k to 960k. A replay of their real token logs, with a 100k start for every fresh session and the handover cost included, showed savings of about 18 to 19 percent for limits between 250k and 300k, and less above that (14 percent at 400k). Lower limits do not save more, because each handover pays the start again. That replay used older models. Measure again with `usage-report` before you ask the owner for another value.
 
 Keep the start small: every token in CLAUDE.md, AGENTS.md, rules.md and the brief is paid again on every turn of every session. A rules.md of 64 KB is about 16k tokens in each of them.
 

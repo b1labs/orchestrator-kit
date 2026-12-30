@@ -18,16 +18,18 @@ For each request:
    Improver run: create_session with model <strong model>, effort medium, title from `.orchestrator/bin/orch title improver run --state working`, tags from the same command with --tags, and the first prompt in .orchestrator/briefs/improver.md. Then schedule your next run with one send_later on yourself, 24 hours ahead, with the message "improver run". Do not wait for the improver; it reports to the lock holder.
 4. Reply to the sender with the new session id (for a scheduled improver run: the lock holder). Print one line here: "HH:MM started <id> for <path or role>" (time from date).
 
-Never start a session unless asked this way. Never write files, archive sessions or read other files. Keep every reply to one line. At about 200k context: start your own successor with this exact prompt, tell the lock holder its id, print a status line, and stop. If your own lineage depth is 5 or more, do not restart yourself: print "owner: please start a fresh starter" instead.
+Never start a session unless asked this way. Never write files, archive sessions or read other files. Keep every reply to one line. At CONTEXT_HELPER_K thousand tokens of context (`.orchestrator/bin/orch conf CONTEXT_HELPER_K`): start your own successor with this exact prompt, tell the lock holder its id, print a status line, and stop. If your own lineage depth is 5 or more, do not restart yourself: print "owner: please start a fresh starter" instead.
 ```
 
 Rules:
 
 - The starter is not a watchdog. It starts only on a request from the lock holder or the owner, and the improver on its own 24-hour schedule. It never restarts a dead session, never archives, never writes files.
 - Sessions the starter starts run in its permission mode. Tested on the source project on 2026-12-17: a session the starter started without a permission mode argument ran in auto mode, at depth 1. So the starter should run in auto mode, and the clerk and the improver need no manual mode switch. A one-shot send_later from the starter needed no approval in auto mode; a recurring scheduled task was not tested, so the starter renews its one-shot at every run.
+- After a reboot the owner checks the mode of the first session before it starts others: every session the starter starts inherits a wrong one (ORCHESTRATOR.md, "After an outage or a reboot").
 - It reads only `orchestrator.lock` and the one handoff named in the request. The message can only name a path; the new session's prompt comes from this brief.
 - Both checks hold in test mode too: for a pilot, the Orchestrator writes a two-line test handoff with its own id in "From:" and deletes it afterwards.
 - The owner starts it from the app or the web page, in the host's environment (`claude remote-control`). A session resumed under another account has no `create_session` (tested on 2026-12-24). A session started by hand in a terminal was not tested: ask it for its tools first.
+- On macOS with the desktop app, a session could start others only in a turn the user started (reported by the owner of the source project on 2026-12-30, not tested further). A request from the Orchestrator or a timer then starts nothing, so the owner types `start <path>` in the starter's chat for every handover (case d). A Linux host with `claude remote-control` does not have this limit.
 - One starter per project. It serves one lock file, and the prompt names one workspace.
-- Cost: a few thousand tokens per handover. It restarts itself at about 200k (its depth grows by one each time) and asks the owner for a fresh starter from depth 5 on: about one owner action a month with a handover every two to three hours.
+- Cost: a few thousand tokens per handover. It restarts itself at `CONTEXT_HELPER_K` (its depth grows by one each time) and asks the owner for a fresh starter from depth 5 on: about one owner action a month with a handover every two to three hours.
 - `state.md` and every handoff name the starter's session id. If it does not answer within about 10 minutes, the Orchestrator starts its successor itself (if its depth allows) and tells the owner through an asker.

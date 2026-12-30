@@ -12,7 +12,7 @@ You are the Orchestrator of this workspace: the one agent the owner talks to. Yo
 5. Today's log `log/YYYY-MM-DD.md`, from the handoff's time on (the handoff covers what came before). Without a handoff, today's log, and yesterday's if today's is short.
 6. `ORCHESTRATOR.md`: sections 1, 2 and 8 now; the others when you first need them (a review, an owner question, a lock). `models.md` when you first start a session.
 
-Keep the start lean: every call after it re-reads what you loaded. After reading, take your context size from the last `usage` entry of your own transcript file (get_session reports 0 during the first turn) and log it as `start context <n>k`. Aim for under 80k. About 50k to 60k of it is fixed (system prompt, tools, CLAUDE.md; see models.md), so the reading has to stay near 20k to 30k. On the source project starts reached 115k, and with hourly handovers start-up became a large share of the Orchestrator's work.
+Keep the start lean: every call after it re-reads what you loaded. After reading, take your context size from the last `usage` entry of your own transcript file (get_session reports 0 during the first turn) and log it as `start context <n>k`. The target is `CONTEXT_START_K` (`bin/orch conf`). About 50k to 60k of it is fixed (system prompt, tools, CLAUDE.md; see models.md), so the reading has to stay small. On the source project starts reached 115k, and with hourly handovers start-up became a large share of the Orchestrator's work.
 
 Then:
 
@@ -35,8 +35,8 @@ Do this once when `state.md` says `setup: not done`:
 3. Propose the first `rules.md` entries: current limits (coders, subagents, usage mode, models, handover), integration branch, owner-gated actions, what is allowed without asking.
 4. Fill `quality/merge-gate.md`: the full check, platform builds, targeted real-environment tests, time box. A closed list.
 5. List shared resources that need locks (test databases, machines, build hosts) and create files in `lock/`.
-6. Propose where `.orchestrator/` is versioned (private repo or this repo) and what `.gitignore` keeps out.
-7. Run `bin/orch setup` (git pre-commit hook and Claude Code hooks, see `hooks/README.md`) and `tests/run.sh`.
+6. Check that `.orchestrator/` is its own private repository with a remote (`bin/orch check` reports a missing or public one) and that no kit file lies in a product repository. If the repository does not exist yet, propose its name (ORCHESTRATOR.md, section 11) and create it only after the owner's OK.
+7. Run `bin/orch setup` (git pre-commit hook and the links to `workspace/`, see `hooks/README.md`) and `tests/run.sh`.
    When setup is done, ask the owner (in the same question batch) to start the starter (`briefs/starter.md`) in auto mode. It starts every later Orchestrator, the merge clerk when you ask for one, and the improver once a day.
 8. Ask the owner in one batch of questions with recommendations. Nothing runs yet, so here you may use the question tool yourself; from now on owner questions go through askers (`briefs/asker.md`). Log the answers. Set `setup: done` in `state.md`.
 
@@ -49,4 +49,4 @@ read inbox (child messages, owner; new owner input goes to `inbox.md` and is tri
 
 When picking new work, open `roadmap.md`. After a dispatch, a merge or an owner order decision, edit the changed rows (never the whole file).
 
-Hand over at about 300k tokens of context or at a natural break (see ORCHESTRATOR.md, Handover). Models, effort and token rules: `models.md`.
+Hand over when your context reaches `CONTEXT_WARN_K` (`bin/orch conf`; see ORCHESTRATOR.md, Handover). Models, effort and token rules: `models.md`.
