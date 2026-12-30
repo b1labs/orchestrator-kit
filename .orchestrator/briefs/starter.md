@@ -29,6 +29,7 @@ Rules:
 - It reads only `orchestrator.lock` and the one handoff named in the request. The message can only name a path; the new session's prompt comes from this brief.
 - Both checks hold in test mode too: for a pilot, the Orchestrator writes a two-line test handoff with its own id in "From:" and deletes it afterwards.
 - The owner starts it from the app or the web page, in the host's environment (`claude remote-control`). A session resumed under another account has no `create_session` (tested on 2026-12-24). A session started by hand in a terminal was not tested: ask it for its tools first.
+- On macOS with the desktop app, a session could start others only in a turn the user started (reported by the owner of the source project on 2026-12-30, not tested further). A request from the Orchestrator or a timer then starts nothing, so the owner types `start <path>` in the starter's chat for every handover (case d). A Linux host with `claude remote-control` does not have this limit.
 - One starter per project. It serves one lock file, and the prompt names one workspace.
 - Cost: a few thousand tokens per handover. It restarts itself at `CONTEXT_HELPER_K` (its depth grows by one each time) and asks the owner for a fresh starter from depth 5 on: about one owner action a month with a handover every two to three hours.
 - `state.md` and every handoff name the starter's session id. If it does not answer within about 10 minutes, the Orchestrator starts its successor itself (if its depth allows) and tells the owner through an asker.

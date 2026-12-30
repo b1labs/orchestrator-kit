@@ -101,7 +101,7 @@ The setup is the same five steps in all three cases, only the names differ:
 4. Run `.orchestrator/bin/orch setup`: it links the workspace files and registers the hooks. A warning about the missing remote is normal until step 5. If you use a global git hooks path, it asks you to call the kit's `pre-commit` from your own hook: until you do, nothing scans your commits for secrets.
 5. Create the private repository with the name from the table and add it with `git -C .orchestrator remote add origin <url>`. Then `.orchestrator/bin/orch handover` makes the first commit and push.
 
-It is too much for a small repository with one session at a time: there a `rules.md` and short handoff files are enough. It is made for your own machine or server. Cloud sessions that clone single repositories have no workspace folder.
+It is too much for a small repository with one session at a time: there a `rules.md` and short handoff files are enough. It is made for your own machine or server. A Linux host that runs `claude remote-control` works best. On macOS with the desktop app, the owner of the source project saw that a session can start other sessions only in a turn the user started, so the starter, the handovers and the daily improver do not run on their own there. Cloud sessions that clone single repositories have no workspace folder.
 
 You already run the kit inside a product repository? See [moving an existing project](docs/guide.md#16-moving-an-existing-project).
 
