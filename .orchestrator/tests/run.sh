@@ -227,8 +227,10 @@ has "dry-run shows commit" "would run: git commit"
 has "dry-run shows push" "would run: git push"
 if [[ -z "$(git -C "$F" log --oneline 2>/dev/null)" ]]; then ok "dry-run committed nothing"; else bad "dry-run committed nothing"; fi
 "$O" setup >/dev/null
-cp -a "$SRC/tests/." "$F/tests/" # as in a real install: the hook scans the test suite too
+cp -a "$SRC/tests/." "$F/tests/"          # as in a real install: the hook scans the test suite too
+touch "$F/.DS_Store" "$F/notes/.DS_Store" # macOS Finder
 expect "handover commits and pushes, with the hook" 0 "$O" handover
+if git -C "$F/../remote.git" ls-tree -r --name-only main | grep -q DS_Store; then bad "Finder files stay out"; else ok "Finder files stay out"; fi
 if git -C "$F/../remote.git" log --oneline main 2>/dev/null | grep -q 'chore(orch): handover'; then ok "remote has handover commit"; else bad "remote has handover commit"; fi
 if git -C "$F/../remote.git" ls-tree -r --name-only main | grep -qx 'workspace/.claude/settings.json'; then ok "workspace originals are backed up"; else bad "workspace originals are backed up"; fi
 expect "own repository passes the full check" 0 "$O" check --strict
@@ -520,6 +522,17 @@ expect "check reports warn above stop" 1 "$O" check --strict --no-git
 has "context sizes reported" "CONTEXT_WARN_K (500) must be below CONTEXT_STOP_K (400)"
 expect "conf set repairs a double key" 0 "$O" conf set CONTEXT_WARN_K 310 --reason "test"
 if [[ "$(grep -c '^CONTEXT_WARN_K=' "$F/orch.conf")" == 1 && "$("$O" conf CONTEXT_WARN_K)" == 310 ]]; then ok "double key removed"; else bad "double key removed"; fi
+mv "$F/orch.conf" "$TMP/conf.real" && ln -s "$TMP/conf.real" "$F/orch.conf"
+expect "conf set through a link" 0 "$O" conf set CONTEXT_WARN_K 305 --reason "test"
+if [[ -L "$F/orch.conf" ]] && grep -q '^CONTEXT_WARN_K=305' "$TMP/conf.real"; then ok "link kept, real file changed"; else bad "link kept, real file changed"; fi
+rm "$F/orch.conf" && mv "$TMP/conf.real" "$F/orch.conf"
+if ((EUID != 0)); then # root may write everything
+  chmod 444 "$F/orch.conf"
+  expect "conf set refuses a read-only file" 1 "$O" conf set CONTEXT_WARN_K 306 --reason "test"
+  has "read-only named" "is read-only"
+  if [[ -z "$(find "$F" -name 'orch.conf.*')" ]]; then ok "no copy left behind"; else bad "no copy left behind"; fi
+  chmod 644 "$F/orch.conf"
+fi
 cp "$F/orch.conf" "$TMP/conf.before"
 echo "CONTEXT_WARN_K=300 CONTEXT_STOP_K=390" >>"$F/orch.conf"
 expect "conf set refuses two keys on one line" 1 "$O" conf set CONTEXT_WARN_K 320 --reason "test"

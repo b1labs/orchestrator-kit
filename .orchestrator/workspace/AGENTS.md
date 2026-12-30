@@ -8,7 +8,7 @@ Instructions for every AI agent working in this workspace.
 - If you are a **child session or subagent** (coder, planner, reviewer, researcher): your brief tells you your role and your Orchestrator's session id. Read your brief, `.orchestrator/rules.md`, and the role file in `.orchestrator/briefs/` it names. Ask the Orchestrator, never the owner.
 - If you are a plain session with no role: work as asked, and do not touch `.orchestrator/` except to read it.
 
-This folder is the workspace. It is not a git repository; the product repositories lie in it as clones, and `.orchestrator/` is the Orchestrator's own private repository. Start every session here, because Claude Code reads hooks only from the folder a session starts in. A product repository's own AGENTS.md or CLAUDE.md also applies to work inside it.
+This folder is the workspace. It is not a git repository; the product repositories lie in it as clones, and `.orchestrator/` is the Orchestrator's own private repository. Start every session here, because Claude Code reads hooks only from the folder a session starts in, and the rules in this file may not load either in a session started inside a product repository. A product repository's own AGENTS.md or CLAUDE.md also applies to work inside it.
 
 This file is a link. Edit the original, `.orchestrator/workspace/AGENTS.md`.
 

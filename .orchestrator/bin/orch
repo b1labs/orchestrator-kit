@@ -206,7 +206,7 @@ check_root() {
       n=$((n + 1))
       ((n <= 5)) && bad+=("$e")
     fi
-  done < <(find "$DIR" -mindepth 1 -maxdepth 1 | sed 's#.*/##' | sort)
+  done < <(find "$DIR" -mindepth 1 -maxdepth 1 ! -name .DS_Store | sed 's#.*/##' | sort)
   ((n > 0)) && add WARN "$n unexpected top-level entr(ies) (first: ${bad[*]}): move to notes/<topic>/ or briefs/<date>/"
   return 0
 }
@@ -520,6 +520,9 @@ cmd_conf() {
     echo "would set $key: $old -> $value"
     return 0
   fi
+  # Write to the file behind a link, and never start a copy that cannot be written (it would stay behind).
+  [[ ! -L "$f" ]] || f="$(readlink -f "$f")"
+  [[ ! -e "$f" || -w "$f" ]] || die "not changed: $f is read-only"
   # One key per line, or a rewrite of the line would drop the other key.
   if [[ -f "$f" ]] && grep -qE '^[^#]*CONTEXT_[A-Z_]+=.*[[:space:];]CONTEXT_[A-Z_]+=|^([[:space:]]+|export[[:space:]].*)CONTEXT_[A-Z_]+=' "$f"; then
     die "not changed: orch.conf needs each CONTEXT_ key on its own line, at the start of the line"

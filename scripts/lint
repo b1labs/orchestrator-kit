@@ -91,7 +91,7 @@ while IFS= read -r f; do
       for (i = 1; i <= n; i++)
         while ((p = index(line, known[i])) > 0)
           line = substr(line, 1, p - 1) substr(line, p + length(known[i]))
-      if (line ~ /(^|[^0-9.,])[1-9][0-9][0-9]( ?[kK]([^A-Za-z0-9]|$)| thousand|[,._]?000 tokens)|[0-9] ?M (tokens|context|window)/) {
+      if (line ~ /(^|[^0-9.,])([1-9][0-9][0-9]+|[1-9][0-9]*,[0-9][0-9][0-9])( ?[kK]([^A-Za-z0-9]|$)| thousand|[,._]?000 tokens)|[0-9] ?M (tokens|context|window)/) {
         print FILENAME ":" FNR ": context size in a text: name the orch.conf key, or add a measured fact to KNOWN_SIZES" | "cat 1>&2"
         bad = 1
       }
