@@ -29,7 +29,7 @@ Child session lifecycle:
 3. Give and log locks it needs. It messages you only when done or blocked.
    Session title and tags come from `orch title` (see "Session titles" below); rename the session at every state change you log.
 4. When its PR passes review: merge, then ask it to clean up (worktrees, branches, tokens). Check clean and pushed, archive the session, log the cost if known.
-5. A coder works on one PR per session and ends at merge. At about 250k tokens it writes its handoff and asks you for a successor; you start it (same brief plus its handoff) and update `state.md`. A coder that starts its own successor adds one lineage depth per handover.
+5. A coder works on one PR per session and ends at merge. At `CONTEXT_WARN_K` (section 8) it writes its handoff and asks you for a successor; you start it (same brief plus its handoff) and update `state.md`. A coder that starts its own successor adds one lineage depth per handover.
 
 Session titles: one short format for every role, readable in a sidebar or on a phone. The first 20 to 25 characters carry what the owner needs; the project goes into the tags, not the title. Once a PR exists, its number replaces the issue (the PR links the issue).
 
@@ -46,7 +46,7 @@ review rv723 · review · lib#723            rv723 review lib#723
 - Rename the session (`set_session_title`) at every state change you already log: start, PR opened (add `--pr`), review, full check (`check`), fixes, ready, merged, archived (`done`). An asker waits as `wait-owner` until its relay arrives. Your own title shows your level and the counts of running children.
 - The platform's own status (working, idle, failed) shows whether a turn runs; the title shows where the work stands.
 
-In every loop read each running child's context size from the session list (where the platform shows it) and tell a child over the limit in `models.md` to hand over now. Between loops nothing checks them: while coders run, keep the next wake-up within about an hour. On the source project one coder session in five went past the limit with a 3-hour wake-up. A child in the middle of a turn may show no size: ask it for its size instead of waiting for the next check.
+In every loop read each running child's context size from the session list (where the platform shows it) and tell a child over `CONTEXT_WARN_K` (`orch conf`) to hand over now. Between loops nothing checks them: while coders run, keep the next wake-up within about an hour. On the source project one coder session in five went past the limit with a 3-hour wake-up. A child in the middle of a turn may show no size: ask it for its size instead of waiting for the next check.
 
 Limits: parallel coders per `rules.md` (3 is a good default with shared resources). Never more without asking.
 
@@ -106,7 +106,9 @@ Only you start sessions; the one exception is the starter (`briefs/starter.md`),
 
 ## 8. Handover
 
-When: at the first natural break after about 250k tokens, and no later than 300k, or when you notice confusion or forgotten rules. Every turn re-reads the whole context, so a long session costs more on every call (models.md).
+When: your context reaches `CONTEXT_WARN_K`, or you notice confusion or forgotten rules. Finish the step in hand, then hand over; from `CONTEXT_STOP_K` on, do only the handover steps below. Every turn re-reads the whole context, so a long session costs more on every call (models.md).
+
+The sizes live in `orch.conf`, in thousands of tokens; `orch conf` prints them, and every tool reads them on each call. Other texts name the key, never the number. Change one only when the owner asks, with `orch conf set <key> <number> --reason "<why>"`. No session raises its own limit.
 
 Old session:
 
@@ -161,7 +163,7 @@ They are bound to one session, so every handover recreates them for the successo
   - without a clerk, keep the merge itself (ready and merge, two commands) and hand everything after it to the child: send "merged <sha>", and the child comments on and closes the issues, cleans up, sets its title to done and reports one line. On the source project every merge cost the Orchestrator about 30 calls of bookkeeping. Letting the child run the merge command failed there: the platform's auto mode refused a child's merge as a destructive action, even with an allow rule and the owner's OK, so the Orchestrator ran it anyway and paid for the extra messages;
   - do not hand the remaining bookkeeping to a subagent per loop: the source project tried it for an afternoon, and the subagent call plus checking its result cost as many calls as it saved.
 - Route models by `models.md`: Sonnet where possible, Opus where needed, owner overrides from `rules.md`. Set the model for every subagent you start; never let them inherit Opus by accident.
-- `bin/usage-report report --compare --repos <owner/repo,...>` shows cost and tokens per day, role and session, Orchestrator lifetimes, merges per hour and cost per merge against the previous window. The improver runs it daily; run it yourself after a process change and when the owner asks about usage; put the headline (total, biggest roles, sessions over 300k) in the owner summary and propose changes.
+- `bin/usage-report report --compare --repos <owner/repo,...>` shows cost and tokens per day, role and session, Orchestrator lifetimes, merges per hour and cost per merge against the previous window. The improver runs it daily; run it yourself after a process change and when the owner asks about usage; put the headline (total, biggest roles, sessions over the handover line) in the owner summary and propose changes.
 - Log the cost of every archived session if the tools show it.
 - One daily cost line in `state.md`.
 - At the thresholds in `rules.md` (for example 70 and 90 percent of the usage budget) apply the agreed steps: cheaper models, no new strong-model coders, then finish and hand off.

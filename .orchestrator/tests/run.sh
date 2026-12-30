@@ -384,7 +384,50 @@ expect "session id as lock holder refused" 1 "$O" lock take db --holder local_ab
 echo "TITLE_PROJECT='my \"x'" >>"$F/orch.conf"
 expect "project tag with a quote refused" 1 "$O" title coder x1 --state code --tags
 
+# 14a2. context sizes in orch.conf
+fixture
+expect "conf prints the sizes" 0 "$O" conf
+has "conf shows warn" "CONTEXT_WARN_K=330"
+has "conf shows start" "CONTEXT_START_K=100"
+expect "conf prints one bare value" 0 "$O" conf CONTEXT_HELPER_K
+if [[ "$OUT" == 200 ]]; then ok "bare value"; else bad "bare value" "$OUT"; fi
+cp "$F/orch.conf" "$TMP/conf.before"
+expect "conf set --dry-run" 0 "$O" conf set CONTEXT_WARN_K 300 --reason "test" --dry-run
+expect "conf set needs a reason" 2 "$O" conf set CONTEXT_WARN_K 300
+for v in 0 -5 30k 3.5 0300 99999 380 'x;id'; do
+  "$O" conf set CONTEXT_WARN_K "$v" --reason "test" >/dev/null 2>&1 && bad "conf set refuses '$v'"
+done
+expect "conf set refuses stop below warn" 1 "$O" conf set CONTEXT_STOP_K 330 --reason "test"
+expect "conf set refuses other keys" 1 "$O" conf set RULES_MAX_LINES 500 --reason "test"
+if cmp -s "$F/orch.conf" "$TMP/conf.before"; then ok "refused values and dry run change nothing"; else bad "refused values and dry run change nothing"; fi
+chmod 640 "$F/orch.conf"
+expect "conf set" 0 "$O" conf set CONTEXT_WARN_K 300 --reason "owner: shorter sessions"
+if [[ "$("$O" conf CONTEXT_WARN_K)" == 300 ]]; then ok "new value counts at once"; else bad "new value counts at once"; fi
+OUT="$(diff "$TMP/conf.before" "$F/orch.conf")"
+if [[ "$(grep -c '^[<>]' <<<"$OUT")" == 2 ]]; then ok "conf set changes one line"; else bad "conf set changes one line" "$OUT"; fi
+has "comment kept" "> CONTEXT_WARN_K=300   # Orchestrator"
+OUT="$(cat "$F/log/$(date +%F).md")"
+if [[ -n "$(find "$F/orch.conf" -perm 640)" ]]; then ok "conf set keeps the file mode"; else bad "conf set keeps the file mode"; fi
+has "conf set is logged" "Config CONTEXT_WARN_K 330 -> 300: owner: shorter sessions"
+expect "check accepts the new value" 0 "$O" check --strict
+grep -v '^CONTEXT_STOP_K' "$F/orch.conf" >"$F/orch.tmp" && mv "$F/orch.tmp" "$F/orch.conf"
+expect "conf set adds a missing key" 0 "$O" conf set CONTEXT_STOP_K 400 --reason "test"
+if [[ "$("$O" conf CONTEXT_STOP_K)" == 400 ]]; then ok "missing key added"; else bad "missing key added"; fi
+echo "CONTEXT_WARN_K=500" >>"$F/orch.conf"
+expect "check reports warn above stop" 1 "$O" check --strict
+has "context sizes reported" "CONTEXT_WARN_K (500) must be below CONTEXT_STOP_K (400)"
+expect "conf set repairs a double key" 0 "$O" conf set CONTEXT_WARN_K 310 --reason "test"
+if [[ "$(grep -c '^CONTEXT_WARN_K=' "$F/orch.conf")" == 1 && "$("$O" conf CONTEXT_WARN_K)" == 310 ]]; then ok "double key removed"; else bad "double key removed"; fi
+cp "$F/orch.conf" "$TMP/conf.before"
+echo "CONTEXT_WARN_K=300 CONTEXT_STOP_K=390" >>"$F/orch.conf"
+expect "conf set refuses two keys on one line" 1 "$O" conf set CONTEXT_WARN_K 320 --reason "test"
+if [[ "$("$O" conf CONTEXT_STOP_K)" == 390 ]]; then ok "second key kept"; else bad "second key kept"; fi
+grep '^CONTEXT_' "$SRC/orch.conf" | sed 's/ *#.*//' >"$TMP/conf.shipped"
+grep -v '^CONTEXT_' "$SRC/orch.conf" >"$F/orch.conf"
+if [[ "$("$O" conf)" == "$(cat "$TMP/conf.shipped")" ]]; then ok "defaults match the shipped orch.conf"; else bad "defaults match the shipped orch.conf"; fi
+
 # 14b. usage-report: Orchestrator start prompts with a project name
+fixture
 UR="$SRC/bin/usage-report"
 orch_role() { # orch_role <prompt>: prints True when usage-report would count it as the Orchestrator
   python3 -I -c 'import re,sys; s=open(sys.argv[1]).read(); p=re.search(r"ORCH_RE = re.compile\(r\"(.*)\"\)", s).group(1); print(bool(re.search(p, sys.argv[2])))' "$UR" "$1"
@@ -428,6 +471,23 @@ if [[ "$(ur_get 'd["cost"]')" == "0.04" ]]; then ok "usage-report: cost from lis
 UJ="$(python3 -I "$UR" report --compare --projects "$F/projects" --codex "$F/none" --log "$F/none" --from "$(date +%Y-%m-%d)" --json 2>&1 || true)"
 if [[ "$(ur_get 'sorted(d["metrics"]) == sorted(d["previous"]) and "orch_calls_per_hour" in d["metrics"]')" == True ]]; then ok "usage-report: --compare gives metrics for both windows"; else bad "usage-report: --compare ($UJ)"; fi
 if [[ "$(ur_get 'isinstance(d["findings"], list)')" == True ]]; then ok "usage-report: findings list"; else bad "usage-report: findings ($UJ)"; fi
+
+# The handover lines come from orch.conf: one session of 150k, first below and then above the line.
+printf '{"type":"assistant","requestId":"r4","timestamp":"%s","message":{"model":"claude-sonnet-5-5","usage":{"input_tokens":150000,"output_tokens":1}}}\n' "$ts" >>"$UP/c1.jsonl"
+ur_warn() { # ur_warn: children over the warn line, with the usage-report of the fixture
+  UJ="$(python3 -I "$F/bin/usage-report" report --projects "$F/projects" --codex "$F/none" --log "$F/none" --from "$(date +%Y-%m-%d)" --json 2>&1 || true)"
+  ur_get 'd["metrics"]["children_over_warn"], d["metrics"]["children_over_stop"], d["context_lines_k"]["warn"], d["context_lines_k"]["stop"]'
+}
+if [[ "$(ur_warn)" == "(0, 0, 330, 380)" ]]; then ok "usage-report: handover line from orch.conf"; else bad "usage-report: handover line ($UJ)"; fi
+"$O" conf set CONTEXT_WARN_K 120 --reason "test" >/dev/null
+if [[ "$(ur_warn)" == "(1, 0, 120, 380)" ]]; then ok "usage-report: follows a changed warn line"; else bad "usage-report: changed warn line ($UJ)"; fi
+"$O" conf set CONTEXT_STOP_K 140 --reason "test" >/dev/null
+if [[ "$(ur_warn)" == "(1, 1, 120, 140)" ]]; then ok "usage-report: follows a changed stop line"; else bad "usage-report: changed stop line ($UJ)"; fi
+"$O" conf set CONTEXT_STOP_K 200 --reason "test" >/dev/null
+OUT="$(python3 -I "$F/bin/usage-report" report --projects "$F/projects" --codex "$F/none" --log "$F/none" --from "$(date +%Y-%m-%d)")"
+has "usage-report: text names both lines" "Sessions over 120k context: 1 of 2, over 200k: 0"
+grep -v '^CONTEXT_' "$SRC/orch.conf" >"$F/orch.conf"
+if [[ "$(ur_warn)" == "(0, 0, 330, 380)" ]]; then ok "usage-report: defaults match the shipped orch.conf"; else bad "usage-report: defaults ($UJ)"; fi
 
 # 15. static checks
 if command -v shellcheck >/dev/null 2>&1; then

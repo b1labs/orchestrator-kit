@@ -66,7 +66,7 @@ Acceptance before new features: merged work must run in a real environment the w
 
 When:
 
-- at about 300k tokens of context (an absolute number: percent limits mislead on 1M windows; a fresh session starts near 100k), or at a natural break (a merge, the end of a wave, a long wait),
+- at the size `CONTEXT_WARN_K` in `orch.conf` (absolute tokens: percent limits mislead on 1M windows). An earlier break buys little, because every fresh session pays its start of about 100k again. From `CONTEXT_STOP_K` on, the session does nothing but the handover,
 - whenever the session gets confused, repeats itself or forgets rules,
 - never wait until the window is nearly full. Long contexts measurably degrade model quality ("context rot", Chroma 2025).
 
@@ -86,6 +86,8 @@ Lessons from the source project:
 - Two Orchestrators at once happened when an old session was re-prompted after a reset. The lock file prevents it: only the holder dispatches, merges or messages children.
 - A background review job bound to the old session kept it alive. Long jobs must write to files or run in their own session.
 - A cheaper model as Orchestrator was tried for two minutes and stopped by the owner. Coordination needs the strongest model; workers can be cheaper.
+
+The sizes live in one place, `.orchestrator/orch.conf`, and every other text names the key. On the source project the number stood in about a dozen texts, and after each change some of them still held the old one. The value itself is the owner's choice per project and model: measure with `usage-report`, then change it with `orch conf set`.
 
 ## 6. The files
 

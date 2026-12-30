@@ -64,8 +64,8 @@ Who starts whom:
 
 ```text
 You ── start once ──▶ Starter (auto mode, depth 0)
-                        ├─▶ Orchestrator    when the current one hands over (about 300k)
-                        ├─▶ Merge clerk     when the Orchestrator asks (first start, or the old clerk at about 200k)
+                        ├─▶ Orchestrator    when the current one hands over
+                        ├─▶ Merge clerk     when the Orchestrator asks (first start, or a handover of the old clerk)
                         └─▶ Improver        every 24 hours; one run, then it archives itself
 Orchestrator ──▶ coders, planners, reviewers, askers (and archives them when done)
 ```
@@ -160,6 +160,7 @@ The Orchestrator runs these itself; hooks run some of them automatically.
 | `orch compact rules` | lists the rules that can be archived, as input for a cleanup agent |
 | `orch title` | one short session title format (`coder sf2 · review · api#248 · login race`) and its tags, checked against fixed roles and states |
 | `orch log`, `orch lock` | log lines with the real time, locks on shared test machines or databases |
+| `orch conf` | shows the context sizes at which sessions hand over; `orch conf set` changes one and logs why |
 | `orch clean` | removes old scratch notes that nothing links to any more |
 | `orch handover` | final check, then commit and push the memory; a failure stops the handover |
 | `orch setup` | registers the git pre-commit hook and the Claude Code hooks, once per project |
@@ -174,11 +175,11 @@ The tools run on Linux and macOS (including the stock bash 3.2 and BSD tools the
 
 Agent teams are expensive: published numbers range from about 7 to 15 times the tokens of a normal chat. The biggest lever is not the model but the length of each session, because every turn re-reads the whole context. On the source project, replaying the real logs showed:
 
-- ending sessions at about 300k tokens (a fresh session starts near 100k) would have saved about a fifth of all usage,
+- in that replay, ending sessions at about 300k tokens (a fresh session starts near 100k) would have saved about a fifth of all usage,
 - Sonnet coders wherever Opus was not needed, roughly another tenth,
 - planners and reviewers, where the quality comes from, were only 15 to 20 percent of the total.
 
-So the kit keeps the expensive thinking where it pays off (planning, review, live tests and design comparisons) and saves on long sessions and on noise in the context. See [`models.md`](.orchestrator/models.md).
+So the kit keeps the expensive thinking where it pays off (planning, review, live tests and design comparisons) and saves on long sessions and on noise in the context. Where a session hands over is set in [`orch.conf`](.orchestrator/orch.conf): tell the Orchestrator to change it, nothing else needs an edit. See [`models.md`](.orchestrator/models.md).
 
 ## 🛡️ Safety rails
 
@@ -201,7 +202,7 @@ AGENTS.snippet.md          the same, as a block for an existing AGENTS.md
   roadmap.md               the order of work that has not started yet
   inbox.md                 your ideas in your words, triaged before planning
   models.md                model routing, context limits, token hygiene, overrides
-  orch.conf                limits for the checks
+  orch.conf                limits for the checks, context sizes for handovers
   bin/                     orch, usage-report, roadmap-html
   hooks/                   Claude Code hooks, git pre-commit hook, install notes
   briefs/                  role briefs: coder, planner, reviewer, re-check, researcher, triage, asker, starter, clerk, improver

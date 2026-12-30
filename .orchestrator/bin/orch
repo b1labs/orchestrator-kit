@@ -13,6 +13,9 @@
 #   orch title <role> <name> --state <state> [--ref <repo#n>] [--pr <n|repo#n>] [--task "<words>"] [--tags]
 #                                              print a checked session title (or with --tags its tags as JSON)
 #   orch clean [--dry-run]                     delete old notes/ entries that nothing references
+#   orch conf [<key>]                          print the context sizes (thousands of tokens), or the bare value of one
+#   orch conf set <key> <number> --reason "<why>" [--dry-run]
+#                                              change one context size in orch.conf and log it (only when the owner asks)
 #   orch handover [--dry-run]                  strict check, then commit and push .orchestrator
 #   orch setup [--dry-run]                     register the git pre-commit hook and the Claude Code hooks (run once)
 #
@@ -37,9 +40,14 @@ ROADMAP_EVENTS='Started coder|Merged'
 TITLE_PROJECT=''
 TITLE_STYLE=compact
 TITLE_MAX_CHARS=60
+CONTEXT_WARN_K=330
+CONTEXT_STOP_K=380
+# shellcheck disable=SC2034 # read by name (CONTEXT_KEYS)
+CONTEXT_HELPER_K=200 CONTEXT_START_K=100
 ROOT_ALLOW="README.md ORCHESTRATOR.md rules.md state.md orchestrator.lock ideas.md models.md inbox.md roadmap.md owner.md orch.conf .gitignore bin hooks tests log handoffs briefs plans reviews quality lock notes"
 NOTES_KEEP="README.md red-baseline.md .gitkeep"
 SECTION_MAX_LINES=15
+CONTEXT_KEYS="CONTEXT_WARN_K CONTEXT_STOP_K CONTEXT_HELPER_K CONTEXT_START_K"
 
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 DIR="${ORCH_DIR:-$(cd "$(dirname "$SELF")/.." && pwd)}"
@@ -200,6 +208,25 @@ check_root() {
   return 0
 }
 
+# Prints what is wrong with the context sizes now in effect; empty when they are fine.
+context_problem() {
+  local k
+  for k in $CONTEXT_KEYS; do
+    [[ "${!k}" =~ ^[1-9][0-9]{0,3}$ ]] || {
+      echo "$k is '${!k}': want a whole number from 1 to 9999 (thousands of tokens)"
+      return 0
+    }
+  done
+  ((CONTEXT_WARN_K < CONTEXT_STOP_K)) ||
+    echo "CONTEXT_WARN_K ($CONTEXT_WARN_K) must be below CONTEXT_STOP_K ($CONTEXT_STOP_K)"
+}
+
+check_conf() {
+  local p
+  p="$(context_problem)"
+  [[ -z "$p" ]] || add WARN "orch.conf: $p"
+}
+
 in_git() { git -C "$DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; }
 
 check_git() {
@@ -307,6 +334,7 @@ run_checks() {
   check_sizes
   check_rules_lines
   check_root
+  check_conf
   [[ "${1:-git}" == git ]] && check_git
   check_locks
   check_inbox
@@ -371,6 +399,80 @@ cmd_status() {
   else
     echo "roadmap: no roadmap"
   fi
+}
+
+# ---- conf ----
+cmd_conf() {
+  local set=0 key="" value="" reason="" dry=0 k
+  if [[ "${1:-}" == set ]]; then
+    set=1
+    shift
+  fi
+  while (($#)); do
+    case "$1" in
+      --help)
+        cmd_usage conf
+        return 0
+        ;;
+      --reason)
+        [[ $# -ge 2 ]] || usage_error "conf: --reason needs a value"
+        reason="$2"
+        shift
+        ;;
+      --dry-run) dry=1 ;;
+      -*) usage_error "conf: unknown option '$1'" ;;
+      *)
+        if [[ -z "$key" ]]; then
+          key="$1"
+        elif ((set)) && [[ -z "$value" ]]; then
+          value="$1"
+        else
+          usage_error "conf: unexpected argument '$1'"
+        fi
+        ;;
+    esac
+    shift
+  done
+  [[ -z "$key" ]] || in_list "$key" "$CONTEXT_KEYS" || die "unknown key '$key' (keys: $CONTEXT_KEYS)"
+  if ((!set)); then
+    [[ -z "$reason" && $dry -eq 0 ]] || usage_error 'conf: --reason and --dry-run belong to "conf set"'
+    if [[ -n "$key" ]]; then
+      echo "${!key}"
+    else
+      for k in $CONTEXT_KEYS; do echo "$k=${!k}"; done
+    fi
+    return 0
+  fi
+
+  [[ -n "$key" && -n "$value" && -n "$reason" ]] || usage_error 'conf set needs <key> <number> --reason "<why>"'
+  [[ "$reason" != *$'\n'* ]] || usage_error 'conf set: the reason must be one line'
+  local old="${!key}" problem f="$DIR/orch.conf" tmp
+  printf -v "$key" '%s' "$value"
+  problem="$(context_problem)"
+  [[ -z "$problem" ]] || die "not changed: $problem"
+  if ((dry)); then
+    echo "would set $key: $old -> $value"
+    return 0
+  fi
+  # One key per line, or a rewrite of the line would drop the other key.
+  if [[ -f "$f" ]] && grep -qE '^[^#]*CONTEXT_[A-Z_]+=.*[[:space:];]CONTEXT_[A-Z_]+=|^([[:space:]]+|export[[:space:]].*)CONTEXT_[A-Z_]+=' "$f"; then
+    die "not changed: orch.conf needs each CONTEXT_ key on its own line, at the start of the line"
+  fi
+  # Write a copy and move it into place: other sessions read this file on every call.
+  tmp="$(mktemp "$f.XXXXXX")"
+  if [[ -f "$f" ]]; then cp -p "$f" "$tmp"; else chmod 644 "$tmp"; fi
+  # Keeps the comment behind the value. A key that is missing or stands there twice ends up there once.
+  { [[ ! -f "$f" ]] || cat "$f"; } | awk -v k="$key" -v v="$value" '
+    index($0, k "=") == 1 {
+      if (!done) { c = match($0, /[ \t]+#.*/) ? substr($0, RSTART) : ""; print k "=" v c; done = 1 }
+      next
+    }
+    { print }
+    END { if (!done) print k "=" v }
+  ' >"$tmp"
+  mv "$tmp" "$f"
+  log_line "Config $key $old -> $value: $reason"
+  echo "$key: $old -> $value"
 }
 
 # ---- compact ----
@@ -816,6 +918,7 @@ main() {
     log) cmd_log "$@" ;;
     lock) cmd_lock "$@" ;;
     title) cmd_title "$@" ;;
+    conf) cmd_conf "$@" ;;
     clean) cmd_clean "$@" ;;
     handover) cmd_handover "$@" ;;
     setup) cmd_setup "$@" ;;
