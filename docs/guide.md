@@ -256,7 +256,7 @@ git config --unset core.hooksPath
 
 **In both cases, bring the tools up to date.** They still expect the old layout:
 
-1. Take `workspace/`, `bin/`, `hooks/` and `tests/` from the kit. If you changed a tool, merge your changes in. Delete `hooks/claude-settings.example.json`; `workspace/.claude/settings.json` replaces it.
+1. Take `workspace/`, `bin/`, `hooks/` and `tests/` from the kit. If you changed a tool, merge your changes in. Delete `hooks/claude-settings.example.json`; `workspace/.claude/settings.json` replaces it. Add the line `.DS_Store` to `.orchestrator/.gitignore`.
 2. In `orch.conf`, add the four `CONTEXT_` lines, and `.git` and `workspace` to `ROOT_ALLOW`.
 3. Copy what you wrote for the Orchestrator from the old `AGENTS.md` into `workspace/AGENTS.md`.
 4. Run `orch setup`, `tests/run.sh`, `orch handover` and `orch check`.
