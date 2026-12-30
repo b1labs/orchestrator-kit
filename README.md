@@ -175,7 +175,7 @@ The Orchestrator runs these itself; hooks run some of them automatically.
 | Tool | What it does |
 |---|---|
 | `orch status` | runs at every session start: who holds the lock, what needs attention, ideas waiting for triage |
-| `orch check` | file sizes, expired temporary rules, lock formats, stray files, uncommitted memory, missing links, a missing or public remote |
+| `orch check` | file sizes, expired temporary rules, lock formats, stray files, uncommitted or unpushed memory, missing links, a missing or public remote |
 | `orch compact rules` | lists the rules that can be archived, as input for a cleanup agent |
 | `orch title` | one short session title format (`coder sf2 · review · api#248 · login race`) and its tags, checked against fixed roles and states |
 | `orch log`, `orch lock` | log lines with the real time, locks on shared test machines or databases |

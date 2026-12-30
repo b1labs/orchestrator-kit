@@ -257,7 +257,14 @@ echo "- note" >>"$F/notes/README.md"
 expect "handover to a public remote is blocked" 1 "$O" handover
 if [[ "$(git -C "$F" rev-list --count HEAD)" == 1 ]]; then ok "blocked before the commit"; else bad "blocked before the commit"; fi
 GH_ANSWER=PRIVATE
+git -C "$F" remote set-url origin "$F/../gone.git"
+expect "handover stops when the push fails" 1 "$O" handover
+has "push failure named" "git push failed"
+expect "check reports the commit that was not pushed" 1 "$O" check --strict --brief
+has "unpushed commit counted" "1 commit(s) in .orchestrator are not pushed"
+git -C "$F" remote set-url origin "$F/../remote.git"
 expect "private remote hands over" 0 "$O" handover
+expect "check is clean after the push" 0 "$O" check --strict
 # Only the URL that contains "leak" is public: a second push URL, a second remote, a push URL of its own.
 GH_ANSWER=LEAK
 expect "all remotes private" 0 "$O" handover
@@ -271,6 +278,10 @@ expect "public push URL is blocked" 1 "$O" handover
 git -C "$F" remote set-url --push origin "$F/../remote.git"
 git -C "$F" remote set-url --add --push origin "$F/../leak.git"
 expect "public second push URL is blocked" 1 "$O" handover
+git -C "$F" switch -q -c other
+expect "a branch that was never pushed warns" 1 "$O" check --strict --brief
+has "never pushed named" "was never pushed"
+git -C "$F" switch -q main
 git -C "$F" remote remove origin
 expect "missing remote warns" 1 "$O" check --strict --brief
 has "missing remote reported" "no git remote"
