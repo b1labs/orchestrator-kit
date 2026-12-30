@@ -170,7 +170,7 @@ Session length costs more than model choice. Every turn re-reads the whole conte
 | Review rounds without end | one wide review listing everything, threat model in the brief, never a third review |
 | state.md drifts from reality | rewrite it from lock files and the session list |
 | Log times guessed instead of read | take every time from `date` |
-| Coordination files only on one machine | version `.orchestrator/` |
+| Coordination files only on one machine | `.orchestrator/` is its own private repository; `orch check` warns without a remote, and a handover stops |
 | Usage budget exhausted mid-push | daily cost line, agreed thresholds |
 | Agents act ahead of the owner (a tag pushed before agreement) | owner-gated actions list |
 | rules.md grows back into a queue (64 KB in 8 days) | one line per rule, size cap, compaction at every handover, fold stable rules into docs |
@@ -215,3 +215,43 @@ All checked on 2026-12-08.
 - Cognition, [Multi-agents: what's actually working](https://cognition.com/blog/multi-agents-working) (Apr 2026): one agent writes, others add intelligence; clean-context review loops and manager/child delegation work, unstructured swarms do not.
 - Chroma, [Context rot](https://www.trychroma.com/research/context-rot) (Jul 2025): quality drops as the input grows.
 - Claude Code docs: [costs](https://code.claude.com/docs/en/costs), [prompt caching](https://code.claude.com/docs/en/prompt-caching), [subagents](https://code.claude.com/docs/en/sub-agents), [hooks](https://code.claude.com/docs/en/hooks), [settings](https://code.claude.com/docs/en/settings).
+
+## 16. Moving an existing project
+
+For projects that run the kit inside a product repository. The target is the layout in the [README](../README.md#-ways-to-use-this-kit): a workspace folder with the product clone and `.orchestrator/`, its own private repository, next to each other. Why: plans, costs and owner quotes do not belong in a product repository, a private memory can be committed at once and without PRs, and the product repository stays free of agent files.
+
+Try it on a throwaway project first, then on one real one. Before you start:
+
+- Hand over and stop all sessions. Note open worktrees and unpushed branches.
+- Scan the folder and its history for secrets. The new repository takes the history along.
+- Moving the product clone changes its path. Old Claude sessions belong to the old path, so start fresh from the handoff.
+
+First make the workspace folder and clone the product repositories into it. Then bring the memory over, one of two ways.
+
+**The folder is tracked in a private product repository.** Run this in a second, fresh clone of it:
+
+```bash
+git subtree split --prefix=.orchestrator -b orch-history   # only this folder, with its history
+gh repo create <owner>/<repo>.orchestrator --private --disable-issues --disable-wiki
+git push <url of the new repository> orch-history:main
+git clone <url of the new repository> <workspace>/.orchestrator
+```
+
+Then remove `.orchestrator/` from the product repository in one normal PR. In the same PR remove what the kit added: its rules in `AGENTS.md` (the product's own rules stay) and its hooks in `.claude/settings.json`. `CLAUDE.md` stays as long as `AGENTS.md` does. The old files stay in the history: clean that before the repository ever becomes public.
+
+**The folder is ignored in a public repository.** Move it into the workspace, run `git init -b main` in it, scan it for secrets, create the private repository as above and add it as a remote. The first `orch handover` at the end commits and pushes it. Then remove the kit's rules and the ignore line from the product repository.
+
+**In both cases, clean the git hooks of every existing product clone.** The old `orch setup` pointed them at a folder that is gone now. Git then runs no hooks there and says nothing:
+
+```bash
+git config --get core.hooksPath     # only if it says .orchestrator/hooks:
+git config --unset core.hooksPath
+```
+
+**In both cases, bring the tools up to date.** They still expect the old layout:
+
+1. Take `workspace/`, `bin/`, `hooks/` and `tests/` from the kit. If you changed a tool, merge your changes in. Delete `hooks/claude-settings.example.json`; `workspace/.claude/settings.json` replaces it.
+2. In `orch.conf`, add the four `CONTEXT_` lines, and `.git` and `workspace` to `ROOT_ALLOW`.
+3. Copy what you wrote for the Orchestrator from the old `AGENTS.md` into `workspace/AGENTS.md`.
+4. Run `orch setup`, `tests/run.sh`, `orch handover` and `orch check`.
+5. The playbook, the briefs and `models.md` still describe the old layout. Give the Orchestrator the README prompt "Check the Orchestrator kit for ideas we do not have yet" for them.

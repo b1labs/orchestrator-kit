@@ -7,7 +7,7 @@
     "MD033": false,
     // Tables are kept compact by hand.
     "MD060": false,
-    // CLAUDE.md is a single @import line; the AGENTS snippet is pasted into another file.
+    // CLAUDE.md is a single @import line.
     "MD041": false
   },
   "ignores": ["node_modules/**", ".git/**"]
