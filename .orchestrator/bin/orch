@@ -297,13 +297,17 @@ check_git() { # check_git [<brief: 0|1>]: brief skips the question to GitHub, it
   local dirty last now age ahead
   dirty=$(($(git -C "$DIR" status --porcelain -- . | wc -l)))
   ((dirty > 0)) && add WARN "$dirty uncommitted change(s) in .orchestrator: commit and push"
-  # A push that failed leaves a clean folder and an old backup. Compares with what the last fetch or push saw.
-  if [[ -n "$(git -C "$DIR" remote)" ]] && git -C "$DIR" rev-parse -q --verify HEAD >/dev/null; then
-    if git -C "$DIR" rev-parse -q --verify '@{upstream}' >/dev/null 2>&1; then
+  # A push that failed leaves a clean folder and an old backup. Compares with what the last fetch or push saw,
+  # so it cannot see that only one of several push URLs failed. In a bigger repository the count and a push would
+  # cover foreign commits; the warning above is enough there.
+  if [[ "$top" == "$DIR" && -n "$(git -C "$DIR" remote)" ]] && git -C "$DIR" rev-parse -q --verify HEAD >/dev/null; then
+    if ! git -C "$DIR" symbolic-ref -q HEAD >/dev/null; then
+      add WARN ".orchestrator is on a detached HEAD, handover cannot push: switch back to its branch"
+    elif git -C "$DIR" rev-parse -q --verify '@{upstream}' >/dev/null 2>&1; then
       ahead=$(($(git -C "$DIR" rev-list --count '@{upstream}..HEAD')))
       ((ahead > 0)) && add WARN "$ahead commit(s) in .orchestrator are not pushed: run git push, or orch handover"
     else
-      add WARN "the current branch of .orchestrator was never pushed: run orch handover"
+      add WARN "the current branch of .orchestrator has no upstream, so nothing shows that it is pushed: run orch handover"
     fi
   fi
   last="$(git -C "$DIR" log -1 --format=%ct -- . 2>/dev/null || true)"

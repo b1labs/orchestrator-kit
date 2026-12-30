@@ -279,8 +279,11 @@ git -C "$F" remote set-url --push origin "$F/../remote.git"
 git -C "$F" remote set-url --add --push origin "$F/../leak.git"
 expect "public second push URL is blocked" 1 "$O" handover
 git -C "$F" switch -q -c other
-expect "a branch that was never pushed warns" 1 "$O" check --strict --brief
-has "never pushed named" "was never pushed"
+expect "a branch without upstream warns" 1 "$O" check --strict --brief
+has "missing upstream named" "has no upstream"
+git -C "$F" switch -q --detach
+expect "detached HEAD warns" 1 "$O" check --strict --brief
+has "detached HEAD named" "detached HEAD"
 git -C "$F" switch -q main
 git -C "$F" remote remove origin
 expect "missing remote warns" 1 "$O" check --strict --brief
@@ -378,8 +381,10 @@ git -C "$W" config user.name t
 git -C "$W" config user.email t@example.invalid
 expect "handover inside a product repository is blocked" 1 "$O" handover
 if [[ -z "$(git -C "$W/product.git" for-each-ref)" ]]; then ok "nothing pushed to the product remote"; else bad "nothing pushed to the product remote"; fi
+git -C "$W" commit -q --allow-empty -m product
 expect "check reports it too" 1 "$O" check --strict
 has "part of a repository" "is part of the repository"
+hasnt "no push advice for a product repository" "orch handover"
 
 fixture
 own_repo
