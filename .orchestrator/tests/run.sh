@@ -257,7 +257,14 @@ echo "- note" >>"$F/notes/README.md"
 expect "handover to a public remote is blocked" 1 "$O" handover
 if [[ "$(git -C "$F" rev-list --count HEAD)" == 1 ]]; then ok "blocked before the commit"; else bad "blocked before the commit"; fi
 GH_ANSWER=PRIVATE
+git -C "$F" remote set-url origin "$F/../gone.git"
+expect "handover stops when the push fails" 1 "$O" handover
+has "push failure named" "git push failed"
+expect "check reports the commit that was not pushed" 1 "$O" check --strict --brief
+has "unpushed commit counted" "1 commit(s) in .orchestrator are not pushed"
+git -C "$F" remote set-url origin "$F/../remote.git"
 expect "private remote hands over" 0 "$O" handover
+expect "check is clean after the push" 0 "$O" check --strict
 # Only the URL that contains "leak" is public: a second push URL, a second remote, a push URL of its own.
 GH_ANSWER=LEAK
 expect "all remotes private" 0 "$O" handover
@@ -271,6 +278,13 @@ expect "public push URL is blocked" 1 "$O" handover
 git -C "$F" remote set-url --push origin "$F/../remote.git"
 git -C "$F" remote set-url --add --push origin "$F/../leak.git"
 expect "public second push URL is blocked" 1 "$O" handover
+git -C "$F" switch -q -c other
+expect "a branch without upstream warns" 1 "$O" check --strict --brief
+has "missing upstream named" "has no upstream"
+git -C "$F" switch -q --detach
+expect "detached HEAD warns" 1 "$O" check --strict --brief
+has "detached HEAD named" "detached HEAD"
+git -C "$F" switch -q main
 git -C "$F" remote remove origin
 expect "missing remote warns" 1 "$O" check --strict --brief
 has "missing remote reported" "no git remote"
@@ -367,8 +381,10 @@ git -C "$W" config user.name t
 git -C "$W" config user.email t@example.invalid
 expect "handover inside a product repository is blocked" 1 "$O" handover
 if [[ -z "$(git -C "$W/product.git" for-each-ref)" ]]; then ok "nothing pushed to the product remote"; else bad "nothing pushed to the product remote"; fi
+git -C "$W" commit -q --allow-empty -m product
 expect "check reports it too" 1 "$O" check --strict
 has "part of a repository" "is part of the repository"
+hasnt "no push advice for a product repository" "orch handover"
 
 fixture
 own_repo
