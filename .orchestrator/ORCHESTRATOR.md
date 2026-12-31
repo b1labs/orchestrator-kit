@@ -135,7 +135,7 @@ Old session:
 
 1. Start nothing new; children keep running.
 2. Nothing runs inside you: no subagents, background jobs, watchers, reminders. Let them finish or move their output to files.
-3. Rewrite `state.md` from `lock/` and the session list. List the scheduled tasks bound to you in the handoff, so the successor recreates them. Compact `rules.md` (expired and superseded rules to the archive, see its header; `orch compact rules` lists the candidates). Clean old notes with `orch clean`.
+3. Rewrite `state.md` from `lock/` and the session list. Take every open line of its "Due" list over: nothing else remembers a step with a date. List the scheduled tasks bound to you in the handoff, so the successor recreates them. Compact `rules.md` (expired and superseded rules to the archive, see its header; `orch compact rules` lists the candidates). Clean old notes with `orch clean`.
 4. Write `handoffs/YYYY-MM-DD/orchestrator-HHMM.md` from `handoffs/TEMPLATE.md`.
 5. Log "handover started" (`orch log`), then run `orch handover`: it runs the strict check, commits and pushes `.orchestrator/`, and refuses when the remote is missing or public (public is seen only with a logged-in `gh`). Any failure blocks the handover: fix it first (often a secret scan that needs tuning). A backup that silently stopped is worse than none.
 6. Ask the starter (`briefs/starter.md`, its id is in `state.md`) with one message: `start <handoff path>`. It starts the new session on the strong model. Without a starter, or if it does not answer within about 10 minutes, start the new session yourself with this first prompt:

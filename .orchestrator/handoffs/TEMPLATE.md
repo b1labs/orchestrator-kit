@@ -20,6 +20,10 @@ Level: n -> n+1. Starter: (session id) or none. .orchestrator/ committed and pus
 
 - what went wrong or right that the next session should know.
 
+## Due
+
+- every line of "Due" in state.md that falls before tomorrow evening. The list itself stays in state.md: a step that lives only in handoffs is lost as soon as one of them leaves it out.
+
 ## Next steps (in order)
 
 1. ...
