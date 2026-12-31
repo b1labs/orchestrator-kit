@@ -31,9 +31,7 @@ setup: not done
 
 ## Due
 
-A step with a date: the second half of a rollout, the end of a trial, a check to make up. A line leaves only when it is done or the owner drops it.
-
-- (date: step, where its details are)
+- (date: step, such as the second half of a rollout, and where its details are; leaves only when done or dropped by the owner)
 
 ## Acceptance items
 

@@ -74,7 +74,7 @@ How (details in `.orchestrator/ORCHESTRATOR.md`):
 
 1. Start nothing new. Child sessions keep running.
 2. Nothing may run inside the old session: no subagents, background jobs, watchers or reminders.
-3. Rewrite `state.md` from real sources (lock files, session list).
+3. Rewrite `state.md` from real sources (lock files, session list) and carry its "Due" list over.
 4. Write `handoffs/<date>/orchestrator-<hhmm>.md`.
 5. Ask the starter to start the new session (`briefs/starter.md`); without one, start it yourself on the same strong model with the standard first prompt.
 6. The new session writes its id into `orchestrator.lock`, tells every child its id, checks `state.md`, and archives the old session when it is idle.
@@ -195,7 +195,7 @@ Session length costs more than model choice. Every turn re-reads the whole conte
 | After a switch to another account, sessions keep their history but cannot start children, and their ids are new | hand over before the switch; the owner starts a fresh starter after it (playbook section 8, "Around an account switch") |
 | The board looks full of work that is nearly done | filler bundles of half-done issues in free slots, a daily hygiene task |
 | Flaky tests are repaired one by one, each after it stopped somebody | the same test twice, or several in a week, is one bundle; no retry, sleep or raised limit as a repair |
-| A red test is merged after a green rerun, and the cause named for it was a guess | a cause counts only when a test forced it; an unknown one has an owner and is settled before the next release |
+| A red test is merged after a green rerun, and the cause named for it was a guess | a cause counts only when a test forced it; an unknown one names who looks for it and is settled before the next release |
 | A step planned for tomorrow drops out of the handoffs (15 in a row did not carry it) | a "Due" list in state.md; a line leaves only when it is done or the owner drops it |
 | Full checks turn red on things a fast check finds | the runner refuses to start without a green precheck of the same head |
 | Rules in text do not hold under load | a mechanical guard for every rule that matters; a second break means a guard, not a louder sentence |
