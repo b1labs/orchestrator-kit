@@ -94,7 +94,7 @@ The sizes live in one place, `.orchestrator/orch.conf`, and every other text nam
 | File | Holds | Changes |
 |---|---|---|
 | `rules.md` | owner rules valid now, each with date, time and source | rarely; superseded rules are deleted (old text stays in the log) |
-| `state.md` | running children, locks, waiting on owner, open decisions, next steps | rewritten as a whole after every change |
+| `state.md` | running children, locks, waiting on owner, open decisions, steps with a date, next steps | rewritten as a whole after every change |
 | `roadmap.md` | the order of work that has not started yet | edited row by row at dispatch, merge and owner order decisions |
 | `log/YYYY-MM-DD.md` | what happened and why, one line per event, real times | append only |
 | `handoffs/` | what the next Orchestrator must know first | one file per handover |
@@ -195,6 +195,8 @@ Session length costs more than model choice. Every turn re-reads the whole conte
 | After a switch to another account, sessions keep their history but cannot start children, and their ids are new | hand over before the switch; the owner starts a fresh starter after it (playbook section 8, "Around an account switch") |
 | The board looks full of work that is nearly done | filler bundles of half-done issues in free slots, a daily hygiene task |
 | Flaky tests are repaired one by one, each after it stopped somebody | the same test twice, or several in a week, is one bundle; no retry, sleep or raised limit as a repair |
+| A red test is merged after a green rerun, and the cause named for it was a guess | a cause counts only when a test forced it; an unknown one has an owner and is settled before the next release |
+| A step planned for tomorrow drops out of the handoffs (15 in a row did not carry it) | a "Due" list in state.md; a line leaves only when it is done or the owner drops it |
 | Full checks turn red on things a fast check finds | the runner refuses to start without a green precheck of the same head |
 | Rules in text do not hold under load | a mechanical guard for every rule that matters; a second break means a guard, not a louder sentence |
 | After a reboot the first session runs without the safety layer and hands that on | check its permission mode before it starts anything |

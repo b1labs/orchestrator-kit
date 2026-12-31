@@ -30,10 +30,11 @@ The precheck is the fast part: build, analyzers, style and UI guards. It runs gr
 ## Red tests
 
 - `notes/red-baseline.md` lists tests already red on the integration branch, each with an issue. They do not block; the PR names them.
-- A test that fails once and passes on one rerun is a flake: merge, and add a line to `notes/flaky-tests.md` (date, test, PR, cause if known) and to the PR.
+- A test that fails once and passes on one rerun is a flake: merge, and add a line to `notes/flaky-tests.md` (date, test, PR, cause or "unknown") and to the PR.
+- A cause counts only when a test forced it. While it is unknown or disproved, the line names who looks for it, and it is settled before the next release: until then a product fault is not ruled out. On the source project a PR merged after a green rerun as a "race in the test", and an hour later probes disproved that cause.
 - The same test twice, or several different ones within a week, is one bundle with priority: all tests of that kind, repaired together and proven by about 5 runs under load. A retry, a sleep or a raised time limit is no repair. Look for the cause in the product first: on the source project the plan for such a bundle found that the product could refuse a valid entry when the host stalled for a moment. Before that they were repaired one by one, each after it had stopped somebody, and became the main cause of red checks there.
 - Before a release rehearsal, run the platform suites (Windows, macOS) several times under load and put every flaky test into that bundle. On the source project each rehearsal round found one new timing failure, so one release took 7 rounds of about an hour each.
-- The full slow suite runs on the integration branch once a day or before a release PR, and updates the baseline.
+- The full slow suite runs on the integration branch once a day or before a release PR, and updates the baseline. A run that was skipped (an open release, an outage) is made up as soon as the reason is gone; until then it stands under "Due" in `state.md`. Log each result, also "skipped", with the date of the last green run, so that several red or skipped days in a row stand out.
 
 ## Time box
 

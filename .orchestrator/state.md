@@ -29,6 +29,12 @@ setup: not done
 
 - (decision, options, who decides)
 
+## Due
+
+A step with a date: the second half of a rollout, the end of a trial, a check to make up. A line leaves only when it is done or the owner drops it.
+
+- (date: step, where its details are)
+
 ## Acceptance items
 
 - (merged work not yet proven in a real environment)
