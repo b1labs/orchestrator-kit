@@ -29,6 +29,10 @@ setup: not done
 
 - (decision, options, who decides)
 
+## Due
+
+- (date: step, such as the second half of a rollout, and where its details are; leaves only when done or dropped by the owner)
+
 ## Acceptance items
 
 - (merged work not yet proven in a real environment)
